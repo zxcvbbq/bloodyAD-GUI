@@ -36,7 +36,9 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "resources": ["../../sidecar/bloodyad_sidecar.py"],
+    "resources": {
+      "../../sidecar/bloodyad_sidecar.py": "engine/bloodyad_sidecar.py"
+    },
     "shortDescription": "bloodyAD Studio — Active Directory offensive operations, by field",
     "longDescription": "A desktop console for bloodyAD: every get/add/set/remove operation as a described form, a proof sheet before any write, and a raw console for power users."
   }

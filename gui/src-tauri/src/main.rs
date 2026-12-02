@@ -75,7 +75,7 @@ fn spawn_engine(app: &tauri::AppHandle) -> Option<Child> {
     log(&format!("spawn {python:?} {script:?}"));
     let r = Command::new(&python)
         .arg(&script)
-        .args(["--port", "8765"])
+        .args(["--port", "8765", "--parent-pid", &std::process::id().to_string()])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn();

@@ -22,6 +22,7 @@ import importlib
 import inspect
 import json
 import logging
+import os
 import sys
 import traceback
 import types
@@ -376,8 +377,23 @@ def _coerce(typ, val):
     return val
 
 
-async def main(port: int):
+async def main(port: int, parent_pid: int = 0):
     from aiohttp import web
+
+    if parent_pid and sys.platform == "win32":
+        # Exit with the desktop shell; an orphan would keep the session and port alive.
+        import ctypes
+        import threading
+
+        def reap():
+            k32 = ctypes.windll.kernel32
+            h = k32.OpenProcess(0x00100000, False, parent_pid)  # SYNCHRONIZE
+            if not h:
+                os._exit(0)
+            k32.WaitForSingleObject(h, 0xFFFFFFFF)
+            os._exit(0)
+
+        threading.Thread(target=reap, daemon=True).start()
 
     _load()
     try:
@@ -414,9 +430,10 @@ async def main(port: int):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--parent-pid", type=int, default=0)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
-        asyncio.run(main(args.port))
+        asyncio.run(main(args.port, args.parent_pid))
     except KeyboardInterrupt:
         pass
