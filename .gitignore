@@ -1,0 +1,28 @@
+# Builds and dependencies
+node_modules/
+gui/dist/
+gui/src-tauri/target/
+gui/src-tauri/gen/
+gui/tsconfig.tsbuildinfo
+gui/.impeccable/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Impeccable working state (design.json, briefs, and review shots are kept)
+.impeccable/hook.cache.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/build/
+.impeccable/review-packet.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+cargo-check.log

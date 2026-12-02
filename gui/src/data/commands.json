@@ -1,0 +1,1344 @@
+[
+ {
+  "id": "get.bloodhound",
+  "family": "get",
+  "familyTitle": "Read the directory",
+  "familyDesc": "Enumeration and queries: pull objects, search, memberships, trusts, DNS, and what your identity can write.",
+  "name": "bloodhound",
+  "summary": "BloodHound CE collector (WARNING: This script is still in development. It only provides the basics - ADCS ESC and other complex nodes aren't supported yet)",
+  "params": [
+   {
+    "name": "transitive",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, will try to reach trusts to have more complete results (you should start from a dc of your user domain to have more complete results)"
+   },
+   {
+    "name": "path",
+    "kind": "text",
+    "choices": null,
+    "default": "CurrentPath",
+    "required": false,
+    "type_src": "str",
+    "doc": "filepath for the generated zip file"
+   }
+  ],
+  "destructive": false
+ },
+ {
+  "id": "get.children",
+  "family": "get",
+  "familyTitle": "Read the directory",
+  "familyDesc": "Enumeration and queries: pull objects, search, memberships, trusts, DNS, and what your identity can write.",
+  "name": "children",
+  "summary": "List children for a given target object",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": "DOMAIN",
+    "required": false,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "otype",
+    "kind": "text",
+    "choices": null,
+    "default": "*",
+    "required": false,
+    "type_src": "str",
+    "doc": "special keyword \"useronly\" or objectClass of objects to fetch (e.g. computer, group, trustedDomain, organizationalUnit, container, groupPolicyContainer, msDS-GroupManagedServiceAccount, etc)"
+   },
+   {
+    "name": "direct",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "Fetch only direct children of target"
+   }
+  ],
+  "destructive": false
+ },
+ {
+  "id": "get.dnsDump",
+  "family": "get",
+  "familyTitle": "Read the directory",
+  "familyDesc": "Enumeration and queries: pull objects, search, memberships, trusts, DNS, and what your identity can write.",
+  "name": "dnsDump",
+  "summary": "Retrieve DNS records of the Active Directory readable/listable by the user",
+  "params": [
+   {
+    "name": "zone",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "str",
+    "doc": "if set, prints only records in this zone"
+   },
+   {
+    "name": "no_detail",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set doesn't include system records such as _ldap, _kerberos, @, etc"
+   },
+   {
+    "name": "transitive",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, try to fetch dns records in AD trusts (you should start from a DC of your user domain to have exhaustive results)"
+   }
+  ],
+  "destructive": false
+ },
+ {
+  "id": "get.membership",
+  "family": "get",
+  "familyTitle": "Read the directory",
+  "familyDesc": "Enumeration and queries: pull objects, search, memberships, trusts, DNS, and what your identity can write.",
+  "name": "membership",
+  "summary": "Retrieve SID and SAM Account Names of all groups a target belongs to",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "no_recurse",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, doesn't retrieve groups where target isn't a direct member"
+   }
+  ],
+  "destructive": false
+ },
+ {
+  "id": "get.trusts",
+  "family": "get",
+  "familyTitle": "Read the directory",
+  "familyDesc": "Enumeration and queries: pull objects, search, memberships, trusts, DNS, and what your identity can write.",
+  "name": "trusts",
+  "summary": "Display trusts in an ascii tree starting from the DC domain as tree root. A->B means A can auth on B and A-<B means B can auth on A, A-<>B means bidirectional",
+  "params": [
+   {
+    "name": "transitive",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "Try to fetch transitive trusts (you should start from a dc of your user domain to have more complete results)"
+   }
+  ],
+  "destructive": false
+ },
+ {
+  "id": "get.object",
+  "family": "get",
+  "familyTitle": "Read the directory",
+  "familyDesc": "Enumeration and queries: pull objects, search, memberships, trusts, DNS, and what your identity can write.",
+  "name": "object",
+  "summary": "Retrieve LDAP attributes for the target object provided, binary data will be outputted in base64",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target (if you give an empty string \"\" prints rootDSE)"
+   },
+   {
+    "name": "attr",
+    "kind": "text",
+    "choices": null,
+    "default": "*",
+    "required": false,
+    "type_src": "str",
+    "doc": "attributes to retrieve separated by a comma, retrieves all the attributes by default"
+   },
+   {
+    "name": "resolve_sd",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, permissions linked to a security descriptor will be resolved (see bloodyAD github wiki/Access-Control for more information)"
+   },
+   {
+    "name": "raw",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, will return attributes as sent by the server without any formatting, binary data will be outputted in base64"
+   },
+   {
+    "name": "transitive",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set with \"--resolve-sd\", will try to resolve foreign SID by reaching trusts"
+   }
+  ],
+  "destructive": false
+ },
+ {
+  "id": "get.search",
+  "family": "get",
+  "familyTitle": "Read the directory",
+  "familyDesc": "Enumeration and queries: pull objects, search, memberships, trusts, DNS, and what your identity can write.",
+  "name": "search",
+  "summary": "Search in LDAP database, binary data will be outputted in base64",
+  "params": [
+   {
+    "name": "base",
+    "kind": "text",
+    "choices": null,
+    "default": "DOMAIN",
+    "required": false,
+    "type_src": "str",
+    "doc": "DN of the parent object"
+   },
+   {
+    "name": "filter",
+    "kind": "text",
+    "choices": null,
+    "default": "(objectClass=*)",
+    "required": false,
+    "type_src": "str",
+    "doc": "filter to apply to the LDAP search (see Microsoft LDAP filter syntax)"
+   },
+   {
+    "name": "attr",
+    "kind": "text",
+    "choices": null,
+    "default": "*",
+    "required": false,
+    "type_src": "str",
+    "doc": "attributes to retrieve separated by a comma"
+   },
+   {
+    "name": "resolve_sd",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, permissions linked to a security descriptor will be resolved (see bloodyAD github wiki/Access-Control for more information)"
+   },
+   {
+    "name": "raw",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, will return attributes as sent by the server without any formatting, binary data will be outputed in base64"
+   },
+   {
+    "name": "transitive",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set with \"--resolve-sd\", will try to resolve foreign SID by reaching trusts"
+   },
+   {
+    "name": "c",
+    "kind": "list",
+    "choices": null,
+    "default": [],
+    "required": false,
+    "type_src": "list",
+    "doc": "if set, will use the controls for extended search operations, e.g. \"-c 1.2.840.113556.1.4.2064 -c 1.2.840.113556.1.4.2065\" to display tombstoned, deleted and recycled objects and their linked attributes"
+   }
+  ],
+  "destructive": false
+ },
+ {
+  "id": "get.writable",
+  "family": "get",
+  "familyTitle": "Read the directory",
+  "familyDesc": "Enumeration and queries: pull objects, search, memberships, trusts, DNS, and what your identity can write.",
+  "name": "writable",
+  "summary": "Retrieve objects writable by client",
+  "params": [
+   {
+    "name": "otype",
+    "kind": "text",
+    "choices": null,
+    "default": "*",
+    "required": false,
+    "type_src": "str",
+    "doc": "special keywords \"useronly, ou, gpo\" or objectClass of objects to fetch (e.g. computer, group, server...)"
+   },
+   {
+    "name": "right",
+    "kind": "literal",
+    "choices": [
+     "ALL",
+     "WRITE",
+     "CHILD"
+    ],
+    "default": "ALL",
+    "required": false,
+    "type_src": "Literal['ALL', 'WRITE', 'CHILD']",
+    "doc": "type of right to search"
+   },
+   {
+    "name": "detail",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, displays attributes/object types you can write/create for the object"
+   },
+   {
+    "name": "partition",
+    "kind": "literal",
+    "choices": [
+     "DOMAIN",
+     "CONFIGURATION",
+     "SCHEMA",
+     "DNS",
+     "ALL"
+    ],
+    "default": "ALL",
+    "required": false,
+    "type_src": "Literal['DOMAIN', 'CONFIGURATION', 'SCHEMA', 'DNS', 'ALL']",
+    "doc": "directory partition a.k.a naming context to explore"
+   },
+   {
+    "name": "transitive",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, will try to reach trusts to have more complete results (you should start from a dc of your user's domain to have more complete results)"
+   },
+   {
+    "name": "exclude_del",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, exclude deleted objects"
+   },
+   {
+    "name": "bh",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, creates a BloodHound-compatible Zip file with the writable objects found"
+   }
+  ],
+  "destructive": false
+ },
+ {
+  "id": "add.badSuccessor",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "badSuccessor",
+  "summary": "Add a new DMSA (Dedicated Managed Service Account) object",
+  "params": [
+   {
+    "name": "dmsa",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "hostname of the DMSA object (no need to add '$')"
+   },
+   {
+    "name": "t",
+    "kind": "list",
+    "choices": null,
+    "default": [
+     "CN=Administrator,CN=Users,DC=Current,DC=Domain"
+    ],
+    "required": false,
+    "type_src": "list",
+    "doc": "Distinguished Name of the target whose privileges are to be assumed (can be called multiple times, e.g. \"-t CN=Admin,CN=Users,DC=domain,DC=com -t CN=John,CN=Users,DC=domain,DC=com\")"
+   },
+   {
+    "name": "ou",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "str",
+    "doc": "Organizational Unit for the DMSA object. If not provided, chooses the first OU the logged user can add child to."
+   },
+   {
+    "name": "prepatch",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "Consider DC as pre-26100.4946 and doesn't write msDS-Superseded* attributes on targets"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.computer",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "computer",
+  "summary": "Add new computer",
+  "params": [
+   {
+    "name": "hostname",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "computer name (without trailing $)"
+   },
+   {
+    "name": "newpass",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "password for computer"
+   },
+   {
+    "name": "ou",
+    "kind": "text",
+    "choices": null,
+    "default": "DefaultOU",
+    "required": false,
+    "type_src": "str",
+    "doc": "Organizational Unit for computer"
+   },
+   {
+    "name": "lifetime",
+    "kind": "int",
+    "choices": null,
+    "default": 0,
+    "required": false,
+    "type_src": "int",
+    "doc": "lifetime of new computer in seconds, if non-zero creates it as a dynamic object"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.dcsync",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "dcsync",
+  "summary": "Add DCSync right on domain to provided trustee (Requires to own or to have WriteDacl on domain object)",
+  "params": [
+   {
+    "name": "trustee",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the trustee"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.dnsRecord",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "dnsRecord",
+  "summary": "This function adds a new DNS record into an AD environment.",
+  "params": [
+   {
+    "name": "name",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "name of the dnsNode object (hostname) which will contain the new record"
+   },
+   {
+    "name": "data",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "DNS record data, for most record types this will be the destination hostname or IP address, for TXT records this can be used for text"
+   },
+   {
+    "name": "dnstype",
+    "kind": "literal",
+    "choices": [
+     "A",
+     "AAAA",
+     "CNAME",
+     "MX",
+     "NS",
+     "PTR",
+     "SRV",
+     "TXT"
+    ],
+    "default": "A",
+    "required": false,
+    "type_src": "Literal['A', 'AAAA', 'CNAME', 'MX', 'NS', 'PTR', 'SRV', 'TXT']",
+    "doc": "DNS record type"
+   },
+   {
+    "name": "zone",
+    "kind": "text",
+    "choices": null,
+    "default": "CurrentDomain",
+    "required": false,
+    "type_src": "str",
+    "doc": "DNS zone"
+   },
+   {
+    "name": "zone_type",
+    "kind": "literal",
+    "choices": [
+     "DOMAIN",
+     "FOREST",
+     "LEGACY"
+    ],
+    "default": "DOMAIN",
+    "required": false,
+    "type_src": "Literal['DOMAIN', 'FOREST', 'LEGACY']",
+    "doc": "DNS zone type targeted"
+   },
+   {
+    "name": "zone_raw_dn",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "str",
+    "doc": "DNS zone raw DistinguishedName, e.g. \"DC=_msdcs.racoon.lan,CN=MicrosoftDNS,DC=ForestDnsZones,DC=racoon,DC=lan\""
+   },
+   {
+    "name": "ttl",
+    "kind": "int",
+    "choices": null,
+    "default": 300,
+    "required": false,
+    "type_src": "int",
+    "doc": "DNS record TTL, time in seconds the record stays in DNS caches, must be low if you want to propagate record updates quickly"
+   },
+   {
+    "name": "preference",
+    "kind": "int",
+    "choices": null,
+    "default": 10,
+    "required": false,
+    "type_src": "int",
+    "doc": "DNS MX record preference, must be lower than the concurrent records to be chosen"
+   },
+   {
+    "name": "port",
+    "kind": "int",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "int",
+    "doc": "listening port of the service in a DNS SRV record"
+   },
+   {
+    "name": "priority",
+    "kind": "int",
+    "choices": null,
+    "default": 10,
+    "required": false,
+    "type_src": "int",
+    "doc": "priority of a DNS SRV record against concurrent, must be lower to be chosen, if identical to others, highest weight will be chosen"
+   },
+   {
+    "name": "weight",
+    "kind": "int",
+    "choices": null,
+    "default": 60,
+    "required": false,
+    "type_src": "int",
+    "doc": "weight of a DNS SRV record against concurrent, must be higher with the lowest priority to be chosen"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.genericAll",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "genericAll",
+  "summary": "Give full control to trustee on target and descendants (you must own the object or have WriteDacl)",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "trustee",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the trustee which will have full control on target"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.groupMember",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "groupMember",
+  "summary": "Add a new member (user, group, computer) to group",
+  "params": [
+   {
+    "name": "group",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the group"
+   },
+   {
+    "name": "member",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the member"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.gmsaGroup",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "gmsaGroup",
+  "summary": "Add a new member (user, group, computer) to msDS-GroupMSAMembership of a gMSA so it can retrieve its password",
+  "params": [
+   {
+    "name": "gmsa",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the gMSA"
+   },
+   {
+    "name": "member",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the new member"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.rbcd",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "rbcd",
+  "summary": "Add Resource Based Constraint Delegation for service on target, used to impersonate a user on target with service (Requires \"Write\" permission on target's msDS-AllowedToActOnBehalfOfOtherIdentity and Windows Server >= 2012)",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "service",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the service account"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.shadowCredentials",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "shadowCredentials",
+  "summary": "Add Key Credentials to target (try to find a suitable DC if provided DC is below Win2016), and use those credentials to retrieve a TGT and a NT hash using PKINIT.",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "path",
+    "kind": "text",
+    "choices": null,
+    "default": "CurrentPath",
+    "required": false,
+    "type_src": "str",
+    "doc": "filepath for the generated credentials (TGT ccache or pfx if PKINIT fails)"
+   },
+   {
+    "name": "stealth",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "disable check of compatible DC, pkinit and nthash unpac"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.uac",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "uac",
+  "summary": "Add property flags altering user/computer object behavior",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "f",
+    "kind": "list",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "list",
+    "doc": "name of property flag to add, can be called multiple times if multiple flags to add (e.g -f DONT_REQ_PREAUTH  -f DONT_EXPIRE_PASSWORD)"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "add.user",
+  "family": "add",
+  "familyTitle": "Grant and create",
+  "familyDesc": "Add rights, members, records and principals: genericAll, dcsync, rbcd, shadow credentials, users, computers, DNS.",
+  "name": "user",
+  "summary": "Add a new user",
+  "params": [
+   {
+    "name": "sAMAccountName",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName for new user"
+   },
+   {
+    "name": "newpass",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "password for new user, ignored if no_password is set"
+   },
+   {
+    "name": "ou",
+    "kind": "text",
+    "choices": null,
+    "default": "DefaultOU",
+    "required": false,
+    "type_src": "str",
+    "doc": "Organizational Unit for new user"
+   },
+   {
+    "name": "lifetime",
+    "kind": "int",
+    "choices": null,
+    "default": 0,
+    "required": false,
+    "type_src": "int",
+    "doc": "lifetime of new user in seconds, if non-zero creates it as a dynamic object"
+   },
+   {
+    "name": "uac",
+    "kind": "int",
+    "choices": null,
+    "default": 544,
+    "required": false,
+    "type_src": "int",
+    "doc": "userAccountControl flags for new user (e.g. 512 for NORMAL_ACCOUNT)"
+   },
+   {
+    "name": "no_password",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, does not add the unicodePwd attribute, useful when only Create Child permission is available"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "set.object",
+  "family": "set",
+  "familyTitle": "Change a value",
+  "familyDesc": "Set attributes, owners and passwords, and restore deleted objects. Most operations here are destructive.",
+  "name": "object",
+  "summary": "Add/Replace/Delete target's attribute",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "attribute",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "name of the attribute"
+   },
+   {
+    "name": "v",
+    "kind": "list",
+    "choices": null,
+    "default": [],
+    "required": false,
+    "type_src": "list",
+    "doc": "add value if attribute doesn't exist, replace value if attribute exists, delete if no value given, can be called multiple times if multiple values to set (e.g -v HOST/janettePC -v HOST/janettePC.bloody.local)"
+   },
+   {
+    "name": "raw",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, will try to send the values provided as is, without any encoding"
+   },
+   {
+    "name": "b64",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "expect base64 values in -v (available only with --raw)"
+   },
+   {
+    "name": "bak",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "if set, prints the command to restore the original attribute value"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "set.owner",
+  "family": "set",
+  "familyTitle": "Change a value",
+  "familyDesc": "Set attributes, owners and passwords, and restore deleted objects. Most operations here are destructive.",
+  "name": "owner",
+  "summary": "Changes target ownership with provided owner (WriteOwner permission required)",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "owner",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the new owner"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "set.password",
+  "family": "set",
+  "familyTitle": "Change a value",
+  "familyDesc": "Set attributes, owners and passwords, and restore deleted objects. Most operations here are destructive.",
+  "name": "password",
+  "summary": "Change password of a user/computer",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "newpass",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "new password for the target"
+   },
+   {
+    "name": "oldpass",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "str",
+    "doc": "old password of the target, mandatory if you don't have \"change password\" permission on the target"
+   },
+   {
+    "name": "stealth",
+    "kind": "bool",
+    "choices": null,
+    "default": false,
+    "required": false,
+    "type_src": "bool",
+    "doc": "disable password policy check when password change is denied"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "set.restore",
+  "family": "set",
+  "familyTitle": "Change a value",
+  "familyDesc": "Set attributes, owners and passwords, and restore deleted objects. Most operations here are destructive.",
+  "name": "restore",
+  "summary": "Restore a deleted object",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "DN, sAMAccountName (or name for GPO) or SID of the target (avoid sAMAccountName if there is a duplicate)"
+   },
+   {
+    "name": "newName",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "str",
+    "doc": "new name for the restored object (update also sAMAccountName, UPN, SPN...), if not provided will use the last known RDN"
+   },
+   {
+    "name": "newParent",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "str",
+    "doc": "new parent for the restored object, if not provided will use the last known parent"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "remove.dcsync",
+  "family": "remove",
+  "familyTitle": "Revoke and delete",
+  "familyDesc": "Remove rights, members, records, key credentials and objects.",
+  "name": "dcsync",
+  "summary": "Remove DCSync right for provided trustee",
+  "params": [
+   {
+    "name": "trustee",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the trustee"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "remove.dnsRecord",
+  "family": "remove",
+  "familyTitle": "Revoke and delete",
+  "familyDesc": "Remove rights, members, records, key credentials and objects.",
+  "name": "dnsRecord",
+  "summary": "Remove a DNS record of an AD environment.",
+  "params": [
+   {
+    "name": "name",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "name of the dnsNode object (hostname) which contains the record"
+   },
+   {
+    "name": "data",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "DNS record data"
+   },
+   {
+    "name": "dnstype",
+    "kind": "literal",
+    "choices": [
+     "A",
+     "AAAA",
+     "CNAME",
+     "MX",
+     "NS",
+     "PTR",
+     "SRV",
+     "TXT"
+    ],
+    "default": "A",
+    "required": false,
+    "type_src": "Literal['A', 'AAAA', 'CNAME', 'MX', 'NS', 'PTR', 'SRV', 'TXT']",
+    "doc": "DNS record type"
+   },
+   {
+    "name": "zone",
+    "kind": "text",
+    "choices": null,
+    "default": "CurrentDomain",
+    "required": false,
+    "type_src": "str",
+    "doc": "DNS zone"
+   },
+   {
+    "name": "zone_type",
+    "kind": "literal",
+    "choices": [
+     "DOMAIN",
+     "FOREST",
+     "LEGACY"
+    ],
+    "default": "DOMAIN",
+    "required": false,
+    "type_src": "Literal['DOMAIN', 'FOREST', 'LEGACY']",
+    "doc": "DNS zone type targeted"
+   },
+   {
+    "name": "zone_raw_dn",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "str",
+    "doc": "DNS zone raw DistinguishedName, e.g. \"DC=_msdcs.racoon.lan,CN=MicrosoftDNS,DC=ForestDnsZones,DC=racoon,DC=lan\""
+   },
+   {
+    "name": "ttl",
+    "kind": "int",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "int",
+    "doc": "DNS record TTL"
+   },
+   {
+    "name": "preference",
+    "kind": "int",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "int",
+    "doc": "DNS MX record preference"
+   },
+   {
+    "name": "port",
+    "kind": "int",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "int",
+    "doc": "listening port of the service in a DNS SRV record"
+   },
+   {
+    "name": "priority",
+    "kind": "int",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "int",
+    "doc": "priority of a DNS SRV record against concurrent"
+   },
+   {
+    "name": "weight",
+    "kind": "int",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "int",
+    "doc": "weight of a DNS SRV record against concurrent"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "remove.genericAll",
+  "family": "remove",
+  "familyTitle": "Revoke and delete",
+  "familyDesc": "Remove rights, members, records, key credentials and objects.",
+  "name": "genericAll",
+  "summary": "Remove full control of trustee on target",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "trustee",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the trustee"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "remove.groupMember",
+  "family": "remove",
+  "familyTitle": "Revoke and delete",
+  "familyDesc": "Remove rights, members, records, key credentials and objects.",
+  "name": "groupMember",
+  "summary": "Remove member (user, group, computer) from group",
+  "params": [
+   {
+    "name": "group",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the group"
+   },
+   {
+    "name": "member",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the member"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "remove.object",
+  "family": "remove",
+  "familyTitle": "Revoke and delete",
+  "familyDesc": "Remove rights, members, records, key credentials and objects.",
+  "name": "object",
+  "summary": "Remove object (user, group, computer, organizational unit, etc)",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "remove.rbcd",
+  "family": "remove",
+  "familyTitle": "Revoke and delete",
+  "familyDesc": "Remove rights, members, records, key credentials and objects.",
+  "name": "rbcd",
+  "summary": "Remove Resource Based Constraint Delegation for service on target",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "service",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the service account"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "remove.shadowCredentials",
+  "family": "remove",
+  "familyTitle": "Revoke and delete",
+  "familyDesc": "Remove rights, members, records, key credentials and objects.",
+  "name": "shadowCredentials",
+  "summary": "Remove Key Credentials from target",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "key",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "str",
+    "doc": "RSA key of Key Credentials to remove from the target, removes all if key not specified"
+   }
+  ],
+  "destructive": true
+ },
+ {
+  "id": "remove.uac",
+  "family": "remove",
+  "familyTitle": "Revoke and delete",
+  "familyDesc": "Remove rights, members, records, key credentials and objects.",
+  "name": "uac",
+  "summary": "Remove property flags altering user/computer object behavior",
+  "params": [
+   {
+    "name": "target",
+    "kind": "text",
+    "choices": null,
+    "default": null,
+    "required": true,
+    "type_src": "str",
+    "doc": "sAMAccountName, DN or SID of the target"
+   },
+   {
+    "name": "f",
+    "kind": "list",
+    "choices": null,
+    "default": null,
+    "required": false,
+    "type_src": "list",
+    "doc": "name of property flag to remove, can be called multiple times if multiple flags to remove (e.g -f LOCKOUT  -f ACCOUNTDISABLE)"
+   }
+  ],
+  "destructive": true
+ }
+]

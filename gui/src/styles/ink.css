@@ -1,0 +1,143 @@
+/* Ink Cabinet — the visual world of bloodyAD.
+   Dark letterpress: deep charcoal ground, warm bone ink, a vermilion
+   registration mark, dust-blue quiet. Heavy terms, tabular numerals,
+   visible 1px rules. Not neon. Not a terminal. */
+
+/* Fonts are self-hosted (offline-first): imported in main.tsx via @fontsource. */
+
+:root {
+  /* ink ramp */
+  --ink-void: #0f0e0b;      /* deepest well */
+  --ink-ground: #16150f;    /* cabinet body */
+  --ink-panel: #1d1b14;     /* drawer face */
+  --ink-raised: #252218;    /* raised card */
+  --ink-rule: #35301f;      /* hairline */
+  --ink-rule-soft: #2a2719;
+
+  /* bone ramp (text on dark) */
+  --bone: #ede6d6;          /* primary ink-on-dark */
+  --bone-dim: #b7ae98;      /* secondary */
+  --bone-faint: #7d7660;    /* tertiary / captions */
+  --bone-ghost: #55503f;    /* disabled */
+
+  /* pigment */
+  --vermilion: #d0573a;     /* the one accent: registration, destructive */
+  --vermilion-deep: #a63d26;
+  --vermilion-wash: rgba(208, 87, 58, 0.14);
+  --dust: #7f9bb3;          /* quiet info / links */
+  --dust-wash: rgba(127, 155, 179, 0.12);
+  --ochre: #c99a4b;         /* warning / degraded */
+  --ochre-wash: rgba(201, 154, 75, 0.14);
+  --moss: #7f9b6a;          /* success */
+  --moss-wash: rgba(127, 155, 106, 0.14);
+
+  /* type */
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --mono: "IBM Plex Mono", "SFMono-Regular", ui-monospace, monospace;
+  --ui: "Newsreader", Georgia, serif;
+
+  /* rhythm */
+  --gap: 4px;
+  --r: 2px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fast: 160ms;
+  --med: 240ms;
+
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(208, 87, 58, 0.05), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(127, 155, 179, 0.04), transparent 55%),
+    var(--ink-void);
+  color: var(--bone);
+  font-family: var(--ui);
+  font-optical-sizing: auto;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* faint letterpress registration grid on the ground */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(var(--ink-rule-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ink-rule-soft) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.16;
+  mask-image: radial-gradient(ellipse at 50% 30%, black, transparent 78%);
+}
+
+::selection { background: var(--vermilion-wash); color: var(--bone); }
+
+/* scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--ink-rule) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb {
+  background: var(--ink-rule);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 6px;
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--bone-ghost); background-clip: padding-box; }
+
+/* ---------- shared primitives ---------- */
+
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+button { cursor: pointer; }
+
+:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
+  border-radius: var(--r);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+a { color: var(--dust); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* letterpress eyebrow: tracked small caps */
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+.rule { height: 1px; background: var(--ink-rule); border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
