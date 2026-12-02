@@ -138,7 +138,7 @@ export function SessionBand({
               await onConnect();
               setOpen(false);
             } catch (e) {
-              setErr((e as Error).message || "connection failed");
+              setErr((e as Error).message || "The session could not be established.");
             }
           }}
           busy={busy}

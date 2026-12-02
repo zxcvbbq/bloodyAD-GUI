@@ -68,7 +68,7 @@ export async function startEngine(): Promise<EngineStatus> {
     await sleep(400);
   }
   token = "";
-  return { state: "error", reason: `Engine unavailable: ${last}` };
+  return { state: "error", reason: `Engine offline: ${last}` };
 }
 
 export async function health(): Promise<{ ok: boolean; ready: boolean; version?: string; reason?: string }> {

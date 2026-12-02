@@ -9,7 +9,7 @@ export const inTauri =
 
 export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const internals = (window as unknown as { __TAURI_INTERNALS__?: Internals }).__TAURI_INTERNALS__;
-  if (!internals) throw new Error("Tauri IPC is unavailable");
+  if (!internals) throw new Error("Open this window from the bloodyAD desktop app.");
   return (await internals.invoke(cmd, args)) as T;
 }
 

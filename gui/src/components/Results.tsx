@@ -148,7 +148,7 @@ function isAcl(t: TableModel): boolean {
 }
 
 function fmt(v: unknown): string {
-  if (v === null || v === undefined) return "";
+  if (v === null || v === undefined) return "(missing)";
   if (Array.isArray(v)) return v.map(fmt).join(", ");
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);

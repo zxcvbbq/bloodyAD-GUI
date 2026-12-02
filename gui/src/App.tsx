@@ -41,7 +41,7 @@ export function App() {
     setBusy(true);
     try {
       const r = await apiConnect(session);
-      if (!r.ok) throw new Error(r.error || "Connection failed");
+      if (!r.ok) throw new Error(r.error || "The session could not be established.");
       setConnected(true);
       setInfo(r.info ?? "");
     } finally {
