@@ -71,6 +71,17 @@ bloodyAD/
 
 The shell looks for `engine/python/python.exe` beside the executable and starts the sidecar with it. It does not read `PATH`. The runtime needs `aiohttp` and the packages in `sidecar/requirements.txt`. The sidecar imports `bloodyAD` from `site-packages`, or from a `bloodyAD` folder beside `engine/` when one is present.
 
+### Releasing
+
+The version in `gui/src-tauri/tauri.conf.json` must match the version in `gui/package.json`, `gui/package-lock.json`, and `gui/src-tauri/Cargo.toml`. Push a tag of that version:
+
+```
+git tag v0.1.4
+git push origin v0.1.4
+```
+
+`.github/workflows/release.yml` builds the executable on a Windows runner, assembles the portable folder with `packaging/install.ps1`, and attaches `bloodyAD-GUI-<version>-win64.zip` to a new GitHub release. The workflow stops if the tag does not match the configured version. To rebuild the same ZIP locally, run `packaging/build-local.ps1` after building the executable.
+
 ## Engine and session
 
 The shell starts the engine on a random loopback port, writes a launch token to the app data folder, and passes both to the interface. The engine binds `127.0.0.1` only, and the shell stops it when the window closes. Session details stay between the interface and the local engine. The session map and run history live in the window and are cleared on disconnect.
