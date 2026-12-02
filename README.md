@@ -73,14 +73,13 @@ The shell looks for `engine/python/python.exe` beside the executable and starts 
 
 ### Releasing
 
-The version in `gui/src-tauri/tauri.conf.json` must match the version in `gui/package.json`, `gui/package-lock.json`, and `gui/src-tauri/Cargo.toml`. Push a tag of that version:
+The version in `gui/src-tauri/tauri.conf.json` must match the version in `gui/package.json`, `gui/package-lock.json`, and `gui/src-tauri/Cargo.toml`. Build the executable, then run `packaging/build-local.ps1` to produce `bloodyAD-GUI-<version>-win64.zip` in the repository root. Tag the commit and attach the ZIP to a GitHub release:
 
 ```
 git tag v0.1.4
 git push origin v0.1.4
+gh release create v0.1.4 bloodyAD-GUI-0.1.4-win64.zip --title "bloodyAD GUI v0.1.4" --notes-from-tag
 ```
-
-`.github/workflows/release.yml` builds the executable on a Windows runner, assembles the portable folder with `packaging/install.ps1`, and attaches `bloodyAD-GUI-<version>-win64.zip` to a new GitHub release. The workflow stops if the tag does not match the configured version. To rebuild the same ZIP locally, run `packaging/build-local.ps1` after building the executable.
 
 ## Engine and session
 
