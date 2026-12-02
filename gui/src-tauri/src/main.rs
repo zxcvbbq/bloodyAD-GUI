@@ -1,3 +1,6 @@
+// The release build is a windowed app: no console window opens beside it.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! bloodyAD desktop shell.
 //!
 //! Tauri serves the built React UI as app assets; this process starts the
@@ -11,6 +14,10 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use tauri::Manager;
+
+// Kept from flashing a console window when the engine and taskkill start.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 struct Engine {
     child: Mutex<Option<Child>>,
@@ -38,9 +45,16 @@ fn main() {
             if let tauri::WindowEvent::Destroyed = event {
                 let engine = window.state::<Engine>();
                 if let Some(child) = engine.child.lock().unwrap().take() {
-                    let _ = Command::new("taskkill")
-                        .args(["/PID", &child.id().to_string(), "/T", "/F"])
-                        .output();
+                    let mut kill = Command::new("taskkill");
+                    kill.args(["/PID", &child.id().to_string(), "/T", "/F"])
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null());
+                    #[cfg(windows)]
+                    {
+                        use std::os::windows::process::CommandExt;
+                        kill.creation_flags(CREATE_NO_WINDOW);
+                    }
+                    let _ = kill.output();
                 }
                 let _ = std::fs::remove_file(&engine.token_file);
                 *engine.token.lock().unwrap() = None;
@@ -168,22 +182,28 @@ fn spawn_engine(app: &tauri::AppHandle, port: u16) -> (Option<Child>, Option<Pat
             cmd.arg(&engine);
         }
         log(&format!("spawn {python:?} --port {port}"));
-        let result = cmd
-            .args([
-                "--port",
-                &port.to_string(),
-                "--parent-pid",
-                &std::process::id().to_string(),
-                "--token-file",
-                &token_file.to_string_lossy(),
-            ])
-            .current_dir(dir)
-            .env_clear()
-            .env("SYSTEMROOT", std::env::var("SYSTEMROOT").unwrap_or_default())
-            .env("PATH", dir)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
+        cmd.args([
+            "--port",
+            &port.to_string(),
+            "--parent-pid",
+            &std::process::id().to_string(),
+            "--token-file",
+            &token_file.to_string_lossy(),
+        ])
+        .current_dir(dir)
+        .env_clear()
+        .env("SYSTEMROOT", std::env::var("SYSTEMROOT").unwrap_or_default())
+        .env("PATH", dir)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+        // python.exe is a console program; without this flag Windows opens a
+        // console window for the engine beside the app.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let result = cmd.spawn();
         match result {
             Ok(c) => {
                 log(&format!("spawned pid {}", c.id()));
