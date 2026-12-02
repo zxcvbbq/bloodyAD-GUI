@@ -34,7 +34,7 @@ export function Results({
   state: "idle" | "running" | "done" | "error";
   title: string;
 }) {
-  const [view, setView] = useState<View>("table");
+  const [selectedView, setView] = useState<View>("table");
   const [copied, setCopied] = useState(false);
 
   const dataRows = rows.filter((r) => r.type === "row");
@@ -43,6 +43,7 @@ export function Results({
   const looksAcl = useMemo(() => isAcl(table), [table]);
 
   const hasAcl = looksAcl && table.columns.length > 1;
+  const view = selectedView === "acl" && !hasAcl ? "table" : selectedView;
 
   const copy = async () => {
     await navigator.clipboard.writeText(JSON.stringify(dataRows.map((r) => r.data), null, 2));
@@ -68,10 +69,9 @@ export function Results({
         <div className="empty-mark" aria-hidden>
           <ScrollText size={30} strokeWidth={1.2} />
         </div>
-        <p className="empty-title">No result yet</p>
+        <p className="empty-title">Output</p>
         <p className="empty-sub">
-          Fill the fields and run the operation. Output lands here as a table, an
-          ACL ledger, or raw structure — copyable and exportable.
+          Results appear here in Table, JSON, and Stream views, with an ACL view when available.
         </p>
       </div>
     );
@@ -80,19 +80,19 @@ export function Results({
   return (
     <div className="results">
       <div className="results-head">
-        <div className="seg small">
-          <button className={view === "table" ? "seg-on" : ""} onClick={() => setView("table")}>
+        <div className="seg small wrap" role="group" aria-label="Output view">
+          <button aria-pressed={view === "table"} className={view === "table" ? "seg-on" : ""} onClick={() => setView("table")}>
             <Table2 size={13} /> Table
           </button>
           {hasAcl && (
-            <button className={view === "acl" ? "seg-on" : ""} onClick={() => setView("acl")}>
+            <button aria-pressed={view === "acl"} className={view === "acl" ? "seg-on" : ""} onClick={() => setView("acl")}>
               <ShieldHalf size={13} /> ACL
             </button>
           )}
-          <button className={view === "json" ? "seg-on" : ""} onClick={() => setView("json")}>
+          <button aria-pressed={view === "json"} className={view === "json" ? "seg-on" : ""} onClick={() => setView("json")}>
             <Braces size={13} /> JSON
           </button>
-          <button className={view === "raw" ? "seg-on" : ""} onClick={() => setView("raw")}>
+          <button aria-pressed={view === "raw"} className={view === "raw" ? "seg-on" : ""} onClick={() => setView("raw")}>
             <ScrollText size={13} /> Stream
           </button>
         </div>
@@ -148,7 +148,7 @@ function isAcl(t: TableModel): boolean {
 }
 
 function fmt(v: unknown): string {
-  if (v === null || v === undefined) return "—";
+  if (v === null || v === undefined) return "(missing)";
   if (Array.isArray(v)) return v.map(fmt).join(", ");
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
@@ -186,16 +186,17 @@ function DataTable({ table }: { table: TableModel }) {
             {table.columns.map((c) => (
               <th
                 key={c}
-                onClick={() =>
-                  setSort((s) =>
-                    s?.col === c ? { col: c, dir: s.dir === 1 ? -1 : 1 } : { col: c, dir: 1 }
-                  )
-                }
                 className={sort?.col === c ? "sorted" : ""}
-                aria-sort={sort?.col === c ? (sort.dir === 1 ? "ascending" : "descending") : "none"}
+                aria-sort={sort?.col === c ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
               >
-                {c}
-                {sort?.col === c && <span className="sort-arrow">{sort.dir === 1 ? "↑" : "↓"}</span>}
+                <button
+                  type="button"
+                  className="column-sort"
+                  onClick={() => setSort((s) => ({ col: c, dir: s?.col === c && s.dir === 1 ? -1 : 1 }))}
+                >
+                  {c}
+                  {sort?.col === c && <span className="sort-arrow" aria-hidden>{sort.dir === 1 ? "↑" : "↓"}</span>}
+                </button>
               </th>
             ))}
           </tr>

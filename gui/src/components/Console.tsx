@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Play, Loader2, TerminalSquare, Info } from "lucide-react";
 import type { StreamRow } from "../types";
 import { Results } from "./Results";
+import { OutputPane } from "./OutputPane";
 import { API_BASE } from "../lib/backend";
 
 // Power-user escape hatch: type the verb+args, see it run with structured output.
@@ -63,47 +64,41 @@ export function Console({ connected, mode }: { connected: boolean; mode: string 
 
   return (
     <div className="console">
-      <header className="detail-head">
-        <div className="detail-kicker">
-          <span className="eyebrow">raw</span>
-          <span className="kicker-slash">/</span>
-          <span className="eyebrow">raw console</span>
+      <div className="console-workspace">
+        <header className="detail-head">
+          <h1 className="detail-title">Console</h1>
+          <p className="detail-summary">Enter a command to display its output as structured rows.</p>
+        </header>
+
+        <div className="console-bar">
+          <span className="prompt mono">bloodyAD&nbsp;›</span>
+          <input
+            className="console-input mono"
+            value={line}
+            onChange={(e) => setLine(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && run()}
+            placeholder="get object casey.helpdesk --attr sAMAccountName,objectSid"
+            spellCheck={false}
+            autoComplete="off"
+            aria-label="Command"
+          />
+          <button className="btn primary" onClick={run} disabled={state === "running"} aria-label="Run command">
+            {state === "running" ? <Loader2 size={14} className="spin" /> : <Play size={14} />}
+          </button>
         </div>
-        <h1 className="detail-title">Console</h1>
-        <p className="detail-summary">
-          Anything not yet modeled by a form. Type the verb and its arguments; output is
-          parsed and shown as structured rows, exactly like a form run.
+        <p className="console-hint">
+          <Info size={12} /> The console uses the current session settings.
         </p>
-      </header>
-
-      <div className="console-bar">
-        <span className="prompt mono">bloodyAD&nbsp;›</span>
-        <input
-          className="console-input mono"
-          value={line}
-          onChange={(e) => setLine(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && run()}
-          placeholder="get object casey.helpdesk --attr sAMAccountName,objectSid"
-          spellCheck={false}
-          autoComplete="off"
-          aria-label="Command"
-        />
-        <button className="btn primary" onClick={run} disabled={state === "running"}>
-          {state === "running" ? <Loader2 size={14} className="spin" /> : <Play size={14} />}
-        </button>
       </div>
-      <p className="console-hint">
-        <Info size={12} /> Connection options are inherited from the session band — type only
-        the verb, action, and arguments.
-      </p>
-
-      {err && (
-        <div className="error-banner" role="alert">
-          <TerminalSquare size={15} />
-          <span>{err}</span>
-        </div>
-      )}
-      <Results rows={rows} state={state} title="console" />
+      <OutputPane>
+        {err && (
+          <div className="error-banner" role="alert">
+            <TerminalSquare size={15} />
+            <span>{err}</span>
+          </div>
+        )}
+        <Results rows={rows} state={state} title="console" />
+      </OutputPane>
     </div>
   );
 }

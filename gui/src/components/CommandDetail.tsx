@@ -10,6 +10,7 @@ import {
 import type { Command, StreamRow } from "../types";
 import { CommandForm, initialValues, buildPayload, useValidation, type Values } from "./CommandForm";
 import { Results } from "./Results";
+import { OutputPane } from "./OutputPane";
 import { runCommand } from "../lib/backend";
 
 interface Props {
@@ -162,7 +163,7 @@ export function CommandDetail({ cmd, connected, mode }: Props) {
         </div>
       </footer>
 
-      <section className="result-pane">
+      <OutputPane>
         {error && (
           <div className="error-banner" role="alert">
             <AlertTriangle size={15} />
@@ -170,7 +171,7 @@ export function CommandDetail({ cmd, connected, mode }: Props) {
           </div>
         )}
         <Results rows={rows} state={state} title={cmd.id} />
-      </section>
+      </OutputPane>
 
       {confirm && (
         <ProofSheet

@@ -11,8 +11,9 @@ from pathlib import Path
 
 from PIL import ImageGrab
 
-EXE = Path(r"E:\Cert\CRTO\BloodyAD\gui\src-tauri\target\release\bloodyad-studio.exe")
-OUT = Path(r"E:\Cert\CRTO\BloodyAD\.impeccable\review\desktop-native.png")
+ROOT = Path(__file__).resolve().parents[1]
+EXE = ROOT / "gui" / "src-tauri" / "target" / "release" / "bloodyad.exe"
+OUT = ROOT / ".impeccable" / "review" / "desktop-native.png"
 
 user32 = ctypes.windll.user32
 
@@ -46,7 +47,7 @@ def find_window(title_part: str, timeout: float = 30.0):
 proc = subprocess.Popen([str(EXE)])
 print("launched pid", proc.pid, flush=True)
 
-hwnd = find_window("bloodyAD Studio")
+hwnd = find_window("bloodyAD")
 if not hwnd:
     print("WINDOW NOT FOUND", flush=True)
     proc.terminate()

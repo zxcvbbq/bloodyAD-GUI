@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "bloodyAD Studio",
+  "productName": "bloodyAD",
   "version": "0.1.0",
   "identifier": "org.bloodyad.studio",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "bloodyAD Studio",
+        "title": "bloodyAD",
         "width": 1440,
         "height": 900,
         "minWidth": 1040,
@@ -39,7 +39,7 @@
     "resources": {
       "../../sidecar/bloodyad_sidecar.py": "engine/bloodyad_sidecar.py"
     },
-    "shortDescription": "bloodyAD Studio — Active Directory offensive operations, by field",
-    "longDescription": "A desktop console for bloodyAD: every get/add/set/remove operation as a described form, a proof sheet before any write, and a raw console for power users."
+    "shortDescription": "bloodyAD desktop interface for Active Directory",
+    "longDescription": "A desktop interface for bloodyAD with operation forms, confirmation for operations marked destructive, a console, and resizable output."
   }
 }

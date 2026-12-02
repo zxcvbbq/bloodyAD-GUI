@@ -1,4 +1,4 @@
-/* Ink Cabinet — the visual world of bloodyAD.
+/* Ink Cabinet, the visual design of bloodyAD.
    Dark letterpress: deep charcoal ground, warm bone ink, a vermilion
    registration mark, dust-blue quiet. Heavy terms, tabular numerals,
    visible 1px rules. Not neon. Not a terminal. */
@@ -16,12 +16,13 @@
 
   /* bone ramp (text on dark) */
   --bone: #ede6d6;          /* primary ink-on-dark */
-  --bone-dim: #b7ae98;      /* secondary */
-  --bone-faint: #7d7660;    /* tertiary / captions */
-  --bone-ghost: #55503f;    /* disabled */
+  --bone-dim: #c4bba6;      /* secondary text, labels */
+  --bone-faint: #8d8570;    /* captions; >=4.5:1 on ground and panel */
+  --bone-ghost: #55503f;    /* disabled, placeholders */
 
   /* pigment */
-  --vermilion: #d0573a;     /* the one accent: registration, destructive */
+  --vermilion: #d0573a;     /* the one accent: rules, marks, destructive */
+  --vermilion-ink: #e5836a; /* vermilion as text: 4.5:1 on ink-panel */
   --vermilion-deep: #a63d26;
   --vermilion-wash: rgba(208, 87, 58, 0.14);
   --dust: #7f9bb3;          /* quiet info / links */

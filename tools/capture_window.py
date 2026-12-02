@@ -1,4 +1,4 @@
-"""Capture the running bloodyAD Studio window without stealing foreground.
+"""Capture the running bloodyAD window without stealing foreground.
 
 Uses PrintWindow(PW_RENDERFULLCONTENT) so WebView2 content is included; no
 ImageGrab screen region (that races the foreground window).
@@ -10,8 +10,8 @@ from pathlib import Path
 
 from PIL import Image
 
-OUT = Path(r"E:\Cert\CRTO\BloodyAD\.impeccable\review\desktop-native.png")
-TITLE = "bloodyAD Studio"
+OUT = Path(__file__).resolve().parents[1] / ".impeccable" / "review" / "desktop-native.png"
+TITLE = "bloodyAD"
 
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32

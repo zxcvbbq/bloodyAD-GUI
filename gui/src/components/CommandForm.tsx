@@ -68,13 +68,14 @@ export function CommandForm({
 
   return (
     <div className="form-sheet">
-      {cmd.params.map((p) => (
+      {cmd.params.map((p, i) => (
         <ParamField
           key={p.name}
           p={p}
           value={values[p.name]}
           set={(v) => set(p.name, v)}
           disabled={disabled}
+          wide={i === cmd.params.length - 1 && cmd.params.length % 2 === 1 && p.kind !== "bool"}
         />
       ))}
     </div>
@@ -86,11 +87,13 @@ function ParamField({
   value,
   set,
   disabled,
+  wide,
 }: {
   p: CmdParam;
   value: unknown;
   set: (v: unknown) => void;
   disabled: boolean;
+  wide?: boolean;
 }) {
   if (p.kind === "bool") {
     return (
@@ -109,7 +112,7 @@ function ParamField({
     );
   }
   return (
-    <label className="param">
+    <label className={`param ${wide ? "param-wide" : ""}`}>
       <span className="param-name">
         {pretty(p.name)}
         {p.required && <span className="req"> *</span>}

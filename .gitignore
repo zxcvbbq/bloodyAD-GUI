@@ -4,7 +4,6 @@ gui/dist/
 gui/src-tauri/target/
 gui/src-tauri/gen/
 gui/tsconfig.tsbuildinfo
-gui/.impeccable/
 
 # Python
 __pycache__/
@@ -12,12 +11,13 @@ __pycache__/
 .venv/
 venv/
 
-# Impeccable working state (design.json, briefs, and review shots are kept)
-.impeccable/hook.cache.json
-.impeccable/questions/
-.impeccable/mocks/
-.impeccable/build/
-.impeccable/review-packet.md
+# Local design notes and review assets
+.impeccable/
+.impecable/
+/DESIGN.md
+/PRODUCT.md
+/BLOODYAD-GUIDE.md
+/bloodymd guide.md
 
 # OS / editor
 .DS_Store
