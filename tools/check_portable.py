@@ -1,4 +1,7 @@
-"""Launch the portable bundle, capture the window, and read the engine log."""
+"""Launch the portable bundle, capture the window, and read the engine log.
+
+    python tools/check_portable.py [path/to/bloodyad.exe]
+"""
 import ctypes
 import ctypes.wintypes as wt
 import os
@@ -7,16 +10,16 @@ import sys
 import time
 from pathlib import Path
 
-from PIL import ImageGrab
-
-EXE = Path(r"E:\Cert\CRTO\BloodyAD\dist-portable\bloodyAD\bloodyad.exe")
-OUT = Path(r"E:\Cert\CRTO\BloodyAD\.impeccable\review\portable-native.png")
+ROOT = Path(__file__).resolve().parent.parent
+EXE = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "dist-portable" / "bloodyAD" / "bloodyad.exe"
+OUT = ROOT / "window.png"
 LOG = Path(os.environ["TEMP"]) / "bloodyad-engine.log"
 
 user32 = ctypes.windll.user32
 
 
-def find_window(title: str, timeout: float = 40.0):
+def find_window(pid: int, timeout: float = 40.0):
+    """A visible window titled bloodyAD owned by the launched process."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         found = []
@@ -30,7 +33,9 @@ def find_window(title: str, timeout: float = 40.0):
                 return True
             buf = ctypes.create_unicode_buffer(n + 1)
             user32.GetWindowTextW(hwnd, buf, n + 1)
-            if title.casefold() == buf.value.casefold():
+            owner = wt.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+            if buf.value.casefold() == "bloodyad" and owner.value == pid:
                 found.append(hwnd)
             return True
 
@@ -44,24 +49,20 @@ def find_window(title: str, timeout: float = 40.0):
 proc = subprocess.Popen([str(EXE)])
 print("launched pid", proc.pid, flush=True)
 
-hwnd = find_window("bloodyAD")
+hwnd = find_window(proc.pid)
 if not hwnd:
     print("WINDOW NOT FOUND", flush=True)
     proc.terminate()
     sys.exit(1)
 
 time.sleep(6.0)
-rect = wt.RECT()
-user32.GetWindowRect(hwnd, ctypes.byref(rect))
-box = (rect.left, rect.top, rect.right, rect.bottom)
-print("window box", box, flush=True)
-
 user32.SetForegroundWindow(hwnd)
 time.sleep(0.8)
-img = ImageGrab.grab(bbox=box)
-OUT.parent.mkdir(parents=True, exist_ok=True)
-img.save(OUT)
-print("saved", OUT, img.size, flush=True)
+# PrintWindow reaches the WebView surface even when another window is on top.
+sys.path.insert(0, str(Path(__file__).parent))
+import capture_window  # noqa: E402
+
+capture_window.capture(hwnd, OUT)
 
 if LOG.exists():
     print("--- engine log ---", flush=True)

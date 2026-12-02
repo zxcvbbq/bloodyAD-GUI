@@ -61,7 +61,42 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("bloodyAD failed to start");
+        .unwrap_or_else(|e| {
+            // The windowed build has no console, so a failure to open the
+            // window (often a missing WebView2 runtime) must be shown directly.
+            fatal(&format!(
+                "bloodyAD could not start.\n\n{e}\n\n\
+                 If the Microsoft Edge WebView2 runtime is missing, install it from Microsoft."
+            ));
+        });
+}
+
+#[cfg(windows)]
+fn fatal(message: &str) {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = std::ffi::OsStr::new(message)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let caption: Vec<u16> = std::ffi::OsStr::new("bloodyAD")
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        // MB_OK | MB_ICONERROR
+        ctypes_message_box(0, wide.as_ptr(), caption.as_ptr(), 0x10);
+    }
+}
+
+#[cfg(windows)]
+extern "system" {
+    #[link_name = "MessageBoxW"]
+    fn ctypes_message_box(hwnd: isize, text: *const u16, caption: *const u16, kind: u32) -> i32;
+}
+
+#[cfg(not(windows))]
+fn fatal(message: &str) {
+    eprintln!("{message}");
 }
 
 #[tauri::command]

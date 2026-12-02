@@ -21,4 +21,19 @@ Drag the divider above the output panel or use its chevron buttons to adjust the
 
 ## Building from source
 
-Run `npm ci` and `npm run build` from `gui/` for the interface. The desktop executable builds with `npx tauri build` and is written to `gui/src-tauri/target/release/bloodyad.exe`. The packaging configuration builds the executable only; assemble a portable folder with the executable, the `engine` folder, and the readme.
+Run `npm ci` and `npm run build` from `gui/` for the interface. The desktop executable builds with `npx tauri build` and is written to `gui/src-tauri/target/release/bloodyad.exe`.
+
+A portable folder needs three things beside each other:
+
+```
+bloodyAD/
+  bloodyad.exe                 built above
+  engine/
+    bloodyad_sidecar.py        copy of sidecar/bloodyad_sidecar.py
+    python/                    a Python 3.10+ runtime (the embeddable build works)
+      python.exe
+      Lib/site-packages/       pip install -r sidecar/requirements.txt -t ...
+  README.txt
+```
+
+The shell looks for `engine/python/python.exe` beside the executable, runs the sidecar with it, and passes its own port and launch token. It does not read `PATH`. The runtime needs `aiohttp` and the packages in `sidecar/requirements.txt`; `badldap` pulls in the `bloodyAD` package itself.

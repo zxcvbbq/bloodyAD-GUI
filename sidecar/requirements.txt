@@ -1,6 +1,7 @@
-# Engine dependencies from bloodyAD/pyproject.toml [project].dependencies.
-# Installed from the vendored source tree so the local package resolves:
+# The engine's own dependencies. The bloodyAD package comes from the vendored
+# source tree, which the engine adds to sys.path; badldap below brings the rest.
 #   pip install -r sidecar/requirements.txt
+aiohttp>=3.9
 cryptography==44.0.2
 badldap>=0.7.7
 winacl==0.1.9

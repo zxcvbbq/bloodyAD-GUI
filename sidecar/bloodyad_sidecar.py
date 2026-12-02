@@ -327,23 +327,29 @@ def _handler(send, action):
 
 
 def _make_cors(web):
-    """CORS for the app's own origins: the dev server and the packaged WebView."""
+    """Handle the preflight. Response headers are added in on_response_prepare,
+    which also covers responses the streaming handlers send before returning."""
 
     @web.middleware
     async def middleware(request, handler):
-        origin = request.headers.get("Origin", "")
         if request.method == "OPTIONS":
-            resp = web.Response(status=204)
-        else:
-            resp = await handler(request)
-        if origin in ALLOWED_ORIGINS:
-            resp.headers["Access-Control-Allow-Origin"] = origin
-            resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Engine-Token"
-            resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-            resp.headers["Vary"] = "Origin"
-        return resp
+            return web.Response(status=204)
+        return await handler(request)
 
     return middleware
+
+
+def _add_cors(request, response):
+    origin = request.headers.get("Origin", "")
+    if origin in ALLOWED_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Engine-Token"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response.headers["Vary"] = "Origin"
+
+
+async def _on_response_prepare(request, response):
+    _add_cors(request, response)
 
 
 def _make_guard(web):
@@ -415,6 +421,7 @@ async def main(port: int, parent_pid: int = 0, token_file: str = ""):
 
     app = web.Application(middlewares=[_make_cors(web), _make_guard(web)])
     app["aiohttp"] = web
+    app.on_response_prepare.append(_on_response_prepare)
     app.router.add_get("/api/health", lambda r: web.json_response(
         {
             "ok": True,
