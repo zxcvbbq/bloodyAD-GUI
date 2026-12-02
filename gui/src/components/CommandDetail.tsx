@@ -91,73 +91,76 @@ export function CommandDetail({ cmd, connected, onBack }: Props) {
   return (
     <div className="detail">
       <div className="detail-scroll">
-        <header className="detail-head">
-          <button className="back-link" onClick={onBack}>
-            <ArrowLeft size={14} /> Overview
-          </button>
-          <h1 className="detail-title">{cmd.name}</h1>
-          <p className="detail-summary">{cmd.summary}</p>
-          {cmd.destructive && (
-            <div className="danger-banner" role="note">
-              <ShieldAlert size={15} />
-              <span>
-                This operation <strong>changes directory state</strong>. Review the fields before confirming.
-              </span>
+        <div className="detail-cols">
+          <div className="detail-main">
+            <header className="detail-head">
+              <button className="back-link" onClick={onBack}>
+                <ArrowLeft size={14} /> Overview
+              </button>
+              <h1 className="detail-title">{cmd.name}</h1>
+              <p className="detail-summary">{cmd.summary}</p>
+              {cmd.destructive && (
+                <div className="danger-banner" role="note">
+                  <ShieldAlert size={15} />
+                  <span>
+                    This operation <strong>changes directory state</strong>. Review the fields before confirming.
+                  </span>
+                </div>
+              )}
+            </header>
+
+            <section className="register">
+              <div className="register-head">
+                <span className="eyebrow">Fields</span>
+                <span className="eyebrow">{cmd.params.length} parameters</span>
+              </div>
+              <CommandForm cmd={cmd} values={values} onChange={setValues} disabled={state === "running"} />
+            </section>
+
+            <section className="cli-preview">
+              <div className="register-head">
+                <span className="eyebrow">
+                  <TerminalSquare size={12} /> Equivalent command
+                </span>
+                <span className="eyebrow">read-only</span>
+              </div>
+              <pre className="cli-code mono">{cliPreview}</pre>
+            </section>
+          </div>
+
+          <aside className="run-panel" aria-label="Run operation">
+            <span className="eyebrow">Run</span>
+            <p className={`run-hint ${errs.length > 0 ? "warn" : ""}`} role="status">
+              {errs.length > 0
+                ? errs[0]
+                : !connected
+                ? "Connect a session to run this operation."
+                : "Runs against the connected directory."}
+            </p>
+            <div className="run-actions">
+              <button className="btn ghost" onClick={reset} disabled={state === "running"}>
+                <RotateCcw size={14} /> Reset
+              </button>
+              <button
+                className="btn primary"
+                onClick={requestRun}
+                disabled={state === "running" || errs.length > 0 || !connected}
+                aria-busy={state === "running"}
+              >
+                {state === "running" ? (
+                  <>
+                    <Loader2 size={14} className="spin" /> Running
+                  </>
+                ) : (
+                  <>
+                    <Play size={14} /> {cmd.destructive ? "Review & run" : "Run"}
+                  </>
+                )}
+              </button>
             </div>
-          )}
-        </header>
-
-        <section className="register">
-          <div className="register-head">
-            <span className="eyebrow">Fields</span>
-            <span className="eyebrow">{cmd.params.length} parameters</span>
-          </div>
-          <CommandForm cmd={cmd} values={values} onChange={setValues} disabled={state === "running"} />
-        </section>
-
-        <section className="cli-preview">
-          <div className="register-head">
-            <span className="eyebrow">
-              <TerminalSquare size={12} /> Equivalent command
-            </span>
-            <span className="eyebrow">read-only</span>
-          </div>
-          <pre className="cli-code mono">{cliPreview}</pre>
-        </section>
+          </aside>
+        </div>
       </div>
-
-      <footer className="run-bar">
-        <div className="run-left">
-          {errs.length > 0 ? (
-            <span className="run-hint warn">{errs[0]}</span>
-          ) : !connected ? (
-            <span className="run-hint">Connect a session to run this operation.</span>
-          ) : (
-            <span className="run-hint">Runs against the connected directory.</span>
-          )}
-        </div>
-        <div className="row-gap">
-          <button className="btn ghost" onClick={reset} disabled={state === "running"}>
-            <RotateCcw size={14} /> Reset
-          </button>
-          <button
-            className="btn primary"
-            onClick={requestRun}
-            disabled={state === "running" || errs.length > 0 || !connected}
-            aria-busy={state === "running"}
-          >
-            {state === "running" ? (
-              <>
-                <Loader2 size={14} className="spin" /> Running
-              </>
-            ) : (
-              <>
-                <Play size={14} /> {cmd.destructive ? "Review & run" : "Run"}
-              </>
-            )}
-          </button>
-        </div>
-      </footer>
 
       <OutputPane>
         {error && (
