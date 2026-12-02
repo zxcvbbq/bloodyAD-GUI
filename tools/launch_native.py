@@ -11,14 +11,13 @@ from pathlib import Path
 
 from PIL import ImageGrab
 
-ROOT = Path(__file__).resolve().parents[1]
-EXE = ROOT / "gui" / "src-tauri" / "target" / "release" / "bloodyad.exe"
-OUT = ROOT / ".impeccable" / "review" / "desktop-native.png"
+EXE = Path(r"E:\Cert\CRTO\BloodyAD\gui\src-tauri\target\release\bloodyad.exe")
+OUT = Path(r"E:\Cert\CRTO\BloodyAD\.impeccable\review\desktop-native.png")
 
 user32 = ctypes.windll.user32
 
 
-def find_window(title_part: str, timeout: float = 30.0):
+def find_window(title: str, timeout: float = 30.0):
     dwm = []
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -33,7 +32,7 @@ def find_window(title_part: str, timeout: float = 30.0):
                 return True
             buf = ctypes.create_unicode_buffer(n + 1)
             user32.GetWindowTextW(hwnd, buf, n + 1)
-            if title_part.lower() in buf.value.lower():
+            if title.casefold() == buf.value.casefold():
                 found.append(hwnd)
             return True
 

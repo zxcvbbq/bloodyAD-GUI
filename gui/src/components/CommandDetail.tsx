@@ -6,20 +6,22 @@ import {
   AlertTriangle,
   RotateCcw,
   TerminalSquare,
+  ArrowLeft,
 } from "lucide-react";
 import type { Command, StreamRow } from "../types";
 import { CommandForm, initialValues, buildPayload, useValidation, type Values } from "./CommandForm";
 import { Results } from "./Results";
 import { OutputPane } from "./OutputPane";
 import { runCommand } from "../lib/backend";
+import { useDialog } from "../lib/useDialog";
 
 interface Props {
   cmd: Command;
   connected: boolean;
-  mode: "live" | "demo" | "offline";
+  onBack: () => void;
 }
 
-export function CommandDetail({ cmd, connected, mode }: Props) {
+export function CommandDetail({ cmd, connected, onBack }: Props) {
   const [values, setValues] = useState<Values>(() => initialValues(cmd));
   const [rows, setRows] = useState<StreamRow[]>([]);
   const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
@@ -65,8 +67,7 @@ export function CommandDetail({ cmd, connected, mode }: Props) {
             setState("error");
           },
         },
-        abort.current.signal,
-        mode
+        abort.current.signal
       );
     } catch (e) {
       setError((e as Error).message);
@@ -91,19 +92,16 @@ export function CommandDetail({ cmd, connected, mode }: Props) {
     <div className="detail">
       <div className="detail-scroll">
         <header className="detail-head">
-          <div className="detail-kicker">
-            <span className="eyebrow">{cmd.family}</span>
-            <span className="kicker-slash">/</span>
-            <span className="eyebrow">{mode === "demo" ? "synthetic preview" : "live"}</span>
-          </div>
+          <button className="back-link" onClick={onBack}>
+            <ArrowLeft size={14} /> Overview
+          </button>
           <h1 className="detail-title">{cmd.name}</h1>
           <p className="detail-summary">{cmd.summary}</p>
           {cmd.destructive && (
             <div className="danger-banner" role="note">
               <ShieldAlert size={15} />
               <span>
-                This operation <strong>changes directory state</strong> and cannot be undone
-                from here. Review the fields, then confirm.
+                This operation <strong>changes directory state</strong>. Review the fields before confirming.
               </span>
             </div>
           )}
@@ -132,12 +130,10 @@ export function CommandDetail({ cmd, connected, mode }: Props) {
         <div className="run-left">
           {errs.length > 0 ? (
             <span className="run-hint warn">{errs[0]}</span>
-          ) : !connected && mode === "live" ? (
-            <span className="run-hint">Connect a session to run against a DC.</span>
+          ) : !connected ? (
+            <span className="run-hint">Connect a session to run this operation.</span>
           ) : (
-            <span className="run-hint">
-              {mode === "demo" ? "Runs against synthetic data" : "Runs against the connected DC"}
-            </span>
+            <span className="run-hint">Runs against the connected directory.</span>
           )}
         </div>
         <div className="row-gap">
@@ -147,7 +143,7 @@ export function CommandDetail({ cmd, connected, mode }: Props) {
           <button
             className="btn primary"
             onClick={requestRun}
-            disabled={state === "running" || errs.length > 0 || (!connected && mode === "live")}
+            disabled={state === "running" || errs.length > 0 || !connected}
             aria-busy={state === "running"}
           >
             {state === "running" ? (
@@ -203,20 +199,21 @@ function ProofSheet({
   onConfirm: () => void;
 }) {
   const [ack, setAck] = useState(false);
+  const ref = useDialog(onCancel);
   return (
     <div className="modal-wrap" role="dialog" aria-modal="true" aria-label="Confirm operation">
-      <button className="drawer-scrim" aria-label="Cancel" onClick={onCancel} />
-      <div className="proof">
+      <button className="drawer-scrim" tabIndex={-1} aria-label="Cancel" onClick={onCancel} />
+      <div className="proof" ref={ref}>
         <div className="proof-stamp" aria-hidden>
           <AlertTriangle size={20} />
-          <span className="eyebrow">Before → after</span>
+          <span className="eyebrow">Confirm · writes</span>
         </div>
         <h2 className="proof-title">
           Run <span className="mono">{cmd.family} {cmd.name}</span>?
         </h2>
-        <p className="proof-sub">
-          This writes to the connected directory. The engine will perform exactly the
-          operation below — no dry run.
+        <p className="proof-sub">{EFFECT[cmd.id] ?? cmd.summary}</p>
+        <p className="proof-note">
+          Review the operation and its field values before confirming.
         </p>
 
         <div className="proof-grid">
@@ -243,7 +240,7 @@ function ProofSheet({
             <span>I understand this modifies the directory</span>
           </label>
           <div className="row-gap">
-            <button className="btn ghost" onClick={onCancel} autoFocus>
+            <button className="btn ghost" onClick={onCancel}>
               Cancel
             </button>
             <button className="btn danger" disabled={!ack} onClick={onConfirm}>
@@ -256,8 +253,26 @@ function ProofSheet({
   );
 }
 
-function FragmentPair({ k, v }: { k: string; v: unknown }) {
-  return (
+// Plain-language effect per destructive op, so the proof sheet states what
+// changes rather than only listing parameters. Falls back to the command summary.
+const EFFECT: Record<string, string> = {
+  "add.shadowCredentials":
+    "Writes a key-credential pair into the target's msDS-KeyCredentialLink so its password can be reset without knowing the old one.",
+  "add.genericAll": "Grants full control over the target to the trustee.",
+  "add.dcsync": "Grants DCSync rights (DS-Replication-Get-Changes), letting the trustee read password hashes.",
+  "add.badSuccessor": "Sets the target as a bad-successor owner of the source group.",
+  "add.groupMember": "Adds the target principal to the group.",
+  "add.rbcd": "Writes an RBCD delegation entry, letting the target impersonate users to the service.",
+  "add.uac": "Sets user-account-control flags on the target.",
+  "set.password": "Resets the target's password to the value entered.",
+  "set.object": "Writes the given attribute values onto the target object.",
+  "set.owner": "Changes the owner (security descriptor) of the target.",
+  "remove.object": "Deletes the target object from the directory.",
+  "remove.groupMember": "Removes the target principal from the group.",
+  "remove.uac": "Clears user-account-control flags from the target.",
+};
+
+function FragmentPair({ k, v }: { k: string; v: unknown }) {  return (
     <>
       <span className="proof-key mono">{k}</span>
       <span className="proof-val mono">

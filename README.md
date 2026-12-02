@@ -1,21 +1,14 @@
 # bloodyAD GUI
 
-A Windows desktop interface for [bloodyAD](https://github.com/CravateRouge/bloodyAD), built with React, TypeScript, and Tauri.
+bloodyAD is a Windows desktop interface for the [bloodyAD](https://github.com/CravateRouge/bloodyAD) project. The interface groups operations by family and includes labeled fields, an equivalent command preview, and an output panel.
 
-## Output panels
+## Output panel
 
-The operation detail and console screens each have a resizable output panel. Drag the divider or use the chevrons to change its height. With the divider focused, use Up and Down to resize or Home and End to move to the minimum and maximum heights.
+Drag the divider above the output panel or use its chevron buttons to adjust the height. With the divider focused, use Up and Down to change its height. Home and End set the smallest and largest sizes. The divider is available in operation views and in the console.
 
-## Project layout
+## Source layout
 
-- `gui/src/` contains the UI, styles, and generated command catalog.
-- `gui/src-tauri/` contains the native shell and window configuration.
-- `sidecar/` contains the Python service.
-- `bloodyAD/` is the upstream source submodule.
-- `tools/` contains development scripts.
-
-For UI development, run `npm ci` and `npm run dev` from `gui/`. Run `npm run build` to type-check and build the frontend.
-
-## Credential handling
-
-Use synthetic data when reviewing the UI. The current client does not authenticate the local engine before sending session details.
+- `gui/src/` contains the React interface and styles.
+- `gui/src-tauri/` contains the Tauri desktop shell and packaging configuration.
+- `sidecar/` contains the local Python engine.
+- `bloodyAD/` contains the upstream source as a Git submodule.

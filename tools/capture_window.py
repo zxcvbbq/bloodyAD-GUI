@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-OUT = Path(__file__).resolve().parents[1] / ".impeccable" / "review" / "desktop-native.png"
+OUT = Path(r"E:\Cert\CRTO\BloodyAD\.impeccable\review\desktop-native.png")
 TITLE = "bloodyAD"
 
 user32 = ctypes.windll.user32
@@ -22,7 +22,7 @@ user32.PrintWindow.argtypes = [wt.HWND, wt.HDC, wt.UINT]
 user32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
 
 
-def find_window(title_part):
+def find_window(title):
     hits = []
 
     @ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
@@ -34,7 +34,7 @@ def find_window(title_part):
             return True
         buf = ctypes.create_unicode_buffer(n + 1)
         user32.GetWindowTextW(hwnd, buf, n + 1)
-        if title_part.lower() in buf.value.lower():
+        if title.casefold() == buf.value.casefold():
             hits.append(hwnd)
         return True
 

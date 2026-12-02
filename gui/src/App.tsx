@@ -1,26 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
-import { Compass, ShieldAlert, Search as SearchIcon, ArrowRight } from "lucide-react";
+import { Compass, ShieldAlert, Search as SearchIcon, ArrowRight, ArrowLeft } from "lucide-react";
 import { SessionBand, blankSession } from "./components/SessionBand";
 import { Rail, CMDS, FAMILIES, FAMILY_DESC } from "./components/Rail";
 import { CommandDetail } from "./components/CommandDetail";
 import { Console } from "./components/Console";
-import { connect as apiConnect, health } from "./lib/backend";
-import type { BackendMode, Command, Session } from "./types";
+import { connect as apiConnect, disconnect as apiDisconnect, startEngine } from "./lib/backend";
+import { EngineStatus } from "./lib/engine";
+import type { Command, Session } from "./types";
 
 export function App() {
   const [session, setSession] = useState<Session>(blankSession);
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState("");
-  const [mode, setMode] = useState<BackendMode>("demo");
+  const [engine, setEngine] = useState<EngineStatus>({ state: "starting" });
   const [active, setActive] = useState<string | null>(null);
+  const [family, setFamily] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(false);
+
+  const goHome = () => {
+    setActive(null);
+    setFamily(null);
+  };
+
+  const goFamily = (f: string | null) => {
+    setActive(null);
+    setFamily(f);
+  };
 
   useEffect(() => {
-    health().then((h) => {
-      setMode(h.mode);
-      setInfo(h.reason ?? "");
-    });
+    let live = true;
+    startEngine().then((s) => live && setEngine(s));
+    return () => {
+      live = false;
+    };
   }, []);
 
   const onConnect = async () => {
@@ -30,7 +44,6 @@ export function App() {
       if (!r.ok) throw new Error(r.error || "Connection failed");
       setConnected(true);
       setInfo(r.info ?? "");
-      setMode(mode === "live" ? "live" : "demo");
     } finally {
       setBusy(false);
     }
@@ -39,6 +52,7 @@ export function App() {
   const onDisconnect = () => {
     setConnected(false);
     setInfo("");
+    void apiDisconnect();
   };
 
   const activeCmd = useMemo(
@@ -52,8 +66,7 @@ export function App() {
         session={session}
         onChange={setSession}
         connected={connected}
-        mode={mode}
-        onMode={setMode}
+        engine={engine}
         onConnect={onConnect}
         onDisconnect={onDisconnect}
         busy={busy}
@@ -63,25 +76,29 @@ export function App() {
       />
 
       <div className="body">
-        <Rail active={active} onSelect={setActive} />
+        <Rail
+          active={active}
+          onSelect={setActive}
+          family={family}
+          onFamily={goFamily}
+          open={railOpen}
+          setOpen={setRailOpen}
+        />
 
         <main className="stage" id="main">
-          {!active && (
+          {!active && family && <FamilyView family={family} onPick={setActive} onBack={goHome} />}
+          {!active && !family && (
             <Overview
-              mode={mode}
+              environment={engine}
               connected={connected}
               onPick={setActive}
+              onFamily={goFamily}
               onConnect={() => setDrawerOpen(true)}
             />
           )}
-          {active === "__console__" && <Console connected={connected} mode={mode} />}
+          {active === "__console__" && <Console connected={connected} />}
           {activeCmd && (
-            <CommandDetail
-              key={activeCmd.id}
-              cmd={activeCmd}
-              connected={connected}
-              mode={mode}
-            />
+            <CommandDetail key={activeCmd.id} cmd={activeCmd} connected={connected} onBack={goHome} />
           )}
         </main>
       </div>
@@ -90,21 +107,23 @@ export function App() {
 }
 
 function Overview({
-  mode,
+  environment,
   connected,
   onPick,
+  onFamily,
   onConnect,
 }: {
-  mode: BackendMode;
+  environment: EngineStatus;
   connected: boolean;
   onPick: (id: string) => void;
+  onFamily: (f: string) => void;
   onConnect: () => void;
 }) {
   const picks = [
-    { id: "get.membership", label: "Who belongs where", sub: "Resolve a principal's groups" },
-    { id: "get.object", label: "Read an object", sub: "Attributes or a resolved DACL" },
-    { id: "get.writable", label: "What you can write", sub: "Your effective rights" },
-    { id: "add.shadowCredentials", label: "Shadow credentials", sub: "Add key credential material" },
+    { id: "get.membership", label: "Group membership" },
+    { id: "get.object", label: "Object details" },
+    { id: "get.writable", label: "Write permissions" },
+    { id: "add.shadowCredentials", label: "Shadow credentials" },
   ];
 
   return (
@@ -114,14 +133,9 @@ function Overview({
           <Compass size={26} strokeWidth={1.1} />
         </div>
         <div>
-          <div className="eyebrow">The cabinet</div>
-          <h1 className="overview-title">
-            Every bloodyAD operation,<br />
-            set in movable type.
-          </h1>
+          <h1 className="overview-title">Operations overview</h1>
           <p className="overview-lede">
-            Pick a family, fill the fields, read the result. The command line is still here —
-            underneath, generated from the same code — but you never have to type it.
+            Choose an operation, fill in its fields, and view the output. The form shows the equivalent command.
           </p>
         </div>
       </div>
@@ -148,7 +162,7 @@ function Overview({
             {FAMILIES.map((f) => {
               const items = CMDS.filter((c) => c.family === f);
               return (
-                <button key={f} className="fam-card" onClick={() => onPick(items[0].id)}>
+                <button key={f} className="fam-card" onClick={() => onFamily(f)}>
                   <span className="fam-name">{f}</span>
                   <span className="fam-desc">{FAMILY_DESC[f]}</span>
                   <span className="fam-count mono">{items.length}</span>
@@ -180,12 +194,61 @@ function Overview({
 
       <div className="overview-note">
         <ShieldAlert size={14} />
-        <span>
-          {mode === "demo"
-            ? "Demo mode: all data below is synthetic. Connect the Python engine to run against a real DC."
-            : "Live engine connected. Destructive operations require confirmation."}
-        </span>
+        <span>{statusLine(environment, connected)}</span>
       </div>
     </div>
   );
+}
+
+function statusLine(environment: EngineStatus, connected: boolean) {
+  if (environment.state === "starting") return "Starting the engine.";
+  if (environment.state === "error") return environment.reason;
+  if (connected) return "Session connected. Directory changes require confirmation.";
+  return "Engine ready. Connect a session to begin.";
+}
+
+function FamilyView({
+  family,
+  onPick,
+  onBack,
+}: {
+  family: string;
+  onPick: (id: string) => void;
+  onBack: () => void;
+}) {
+  const items = CMDS.filter((c) => c.family === family);
+  return (
+    <div className="overview">
+      <button className="back-link" onClick={onBack}>
+        <ArrowLeft size={14} /> Overview
+      </button>
+      <div className="overview-head">
+        <div>
+          <h1 className="overview-title">{family}</h1>
+          <p className="overview-lede">
+            {FAMILY_DESC[family]}. Choose from {items.length} operations.
+          </p>
+        </div>
+      </div>
+      <div className="ov-panel">
+        <div className="pick-list">
+          {items.map((c) => (
+            <button key={c.id} className="pick-row" onClick={() => onPick(c.id)}>
+              <span>
+                <span className="pick-label">
+                  {cmdTitle(c)} {c.destructive && <span className="dot danger-dot" aria-hidden />}
+                </span>
+                <span className="pick-sub mono">{c.id}</span>
+              </span>
+              <ArrowRight size={15} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function cmdTitle(c: Command) {
+  return c.name.replace(/([a-z])([A-Z])/g, "$1 $2");
 }

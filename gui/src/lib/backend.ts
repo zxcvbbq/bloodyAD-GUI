@@ -1,20 +1,27 @@
-// Backend: talks to the Python sidecar when present, otherwise answers with
-// synthetic data so the whole app is explorable without a domain controller.
+// Backend: talks to the Python engine the desktop shell started. The UI learns
+// the loopback port and launch token over Tauri IPC, verifies the engine holds
+// the token, and only then sends a session.
 import type { Command, Session, StreamRow } from "../types";
-import * as demo from "./demoData";
+import type { EngineStatus } from "./engine";
+import { engineProof, inTauri, invoke } from "./ipc";
 
-export interface Health {
-  ok: boolean;
-  mode: "live" | "demo";
-  reason?: string;
-  version?: string;
+export const API_BASE = "/api";
+
+let base = API_BASE;
+let token = "";
+
+export interface RunHandlers {
+  onRow: (row: StreamRow) => void;
+  onDone: () => void;
+  onError: (message: string) => void;
 }
 
-// The packaged desktop app has no Vite proxy, so it calls the engine directly.
-const isTauri =
-  typeof window !== "undefined" && "__TAURI_INTERNALS__" in (window as object);
-export const API_BASE = isTauri ? "http://127.0.0.1:8765/api" : "/api";
-const BASE = API_BASE;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const headers = (): Record<string, string> =>
+  token
+    ? { "Content-Type": "application/json", "X-Engine-Token": token }
+    : { "Content-Type": "application/json" };
 
 async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return await Promise.race([
@@ -23,102 +30,112 @@ async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-export async function health(): Promise<Health> {
+// Called once at boot. Retries while the engine finishes importing.
+export async function startEngine(): Promise<EngineStatus> {
+  if (!inTauri) {
+    const h = await health();
+    return h.ready
+      ? { state: "ready", version: h.version }
+      : { state: "error", reason: "Start the engine: python sidecar/bloodyad_sidecar.py" };
+  }
+
+  let last = "engine did not start";
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      const port = await invoke<number | null>("engine_port");
+      const secret = await invoke<string | null>("engine_token");
+      if (port == null || !secret) {
+        last = "engine is not running";
+      } else {
+        base = `http://127.0.0.1:${port}/api`;
+        token = secret;
+        const r = await withTimeout(fetch(`${base}/health`), 1500);
+        if (r.ok) {
+          const j = await r.json();
+          const expected = await engineProof(secret);
+          if (j.proof === expected) {
+            if (j.badldap === false || j.loadError) {
+              return { state: "error", reason: `Engine dependencies are missing: ${j.loadError ?? "badldap"}` };
+            }
+            return { state: "ready", version: j.version };
+          }
+          last = "engine token verification failed";
+        }
+      }
+    } catch (e) {
+      last = (e as Error).message;
+    }
+    await sleep(400);
+  }
+  token = "";
+  return { state: "error", reason: `Engine unavailable: ${last}` };
+}
+
+export async function health(): Promise<{ ok: boolean; ready: boolean; version?: string; reason?: string }> {
   try {
-    const r = await withTimeout(fetch(`${BASE}/health`), 1500);
+    const r = await withTimeout(fetch(`${base}/health`), 1500);
     if (!r.ok) throw new Error(String(r.status));
     const j = await r.json();
-    // The engine is up but the LDAP libraries under it are missing, so no
-    // session could ever run: present the synthetic path instead of a dead
-    // "live" state.
-    if (j.badldap === false || j.loadError) {
-      return {
-        ok: true,
-        mode: "demo",
-        version: j.version ?? undefined,
-        reason: `Engine ${j.version ?? ""} loaded but ${
-          j.loadError ?? "the LDAP stack (badldap) is missing"
-        }. Showing synthetic data; install the dependencies to run live.`,
-      };
-    }
-    return { ok: true, mode: "live", ...j };
-  } catch (e) {
-    return {
-      ok: false,
-      mode: "demo",
-      reason:
-        "The Python engine is not running. Showing synthetic data so every screen is explorable. Start it with `python sidecar/bloodyad_sidecar.py`.",
-    };
+    return { ok: true, ready: j.badldap !== false && !j.loadError, version: j.version ?? undefined };
+  } catch {
+    return { ok: false, ready: false, reason: "The engine is not running." };
   }
 }
 
-export async function connect(
-  s: Session
-): Promise<{ ok: boolean; info?: string; error?: string }> {
+export async function connect(s: Session): Promise<{ ok: boolean; info?: string; error?: string }> {
+  if (inTauri && !token) return { ok: false, error: "The engine is not ready." };
   try {
     const r = await withTimeout(
-      fetch(`${BASE}/connect`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(s),
-      }),
-      15000
+      fetch(`${base}/connect`, { method: "POST", headers: headers(), body: JSON.stringify(s) }),
+      20000
     );
     return await r.json();
-  } catch {
-    // demo: pretend success
-    await sleep(650);
-    return {
-      ok: true,
-      info: `Demo session as ${s.username || demo.DEMO_USER} @ ${s.host || demo.DEMO_DC} (synthetic)`,
-    };
+  } catch (e) {
+    return { ok: false, error: `Engine unreachable: ${(e as Error).message}` };
   }
 }
 
-export interface RunHandlers {
-  onRow: (row: StreamRow) => void;
-  onDone: () => void;
-  onError: (message: string) => void;
+export async function disconnect(): Promise<void> {
+  if (inTauri && !token) return;
+  try {
+    await fetch(`${base}/disconnect`, { method: "POST", headers: headers(), body: "{}" });
+  } catch {
+    // The shell stops the engine on window close; a failed call changes nothing.
+  }
 }
 
-export async function runCommand(
-  cmd: Command,
-  values: Record<string, unknown>,
-  h: RunHandlers,
-  signal: AbortSignal,
-  mode: "live" | "demo" | "offline" = "live"
-): Promise<void> {
-  // Demo mode never touches the engine: it may be up but unconnected, and a
-  // "not connected" error would replace the synthetic answer.
-  if (mode === "demo") {
-    await demoRun(cmd, values, h, signal);
+async function post(action: string, body: unknown, h: RunHandlers, signal: AbortSignal): Promise<void> {
+  if (inTauri && !token) {
+    h.onError("The engine is not ready.");
+    h.onDone();
     return;
   }
-  // Try the live engine first.
   try {
     const r = await withTimeout(
-      fetch(`${BASE}/run`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: cmd.id, values }),
-        signal,
-      }),
-      2000
+      fetch(`${base}/${action}`, { method: "POST", headers: headers(), body: JSON.stringify(body), signal }),
+      3000
     );
-    if (!r.ok || !r.body) throw new Error("no stream");
+    if (!r.ok || !r.body) {
+      const text = await r.text().catch(() => "");
+      throw new Error(text || `engine returned ${r.status}`);
+    }
     await readStream(r.body, h);
-    return;
   } catch (e) {
     if ((e as Error).name === "AbortError") return;
-    // demo fallback
+    h.onError(`Run did not complete: ${(e as Error).message}`);
+    h.onDone();
   }
-  await demoRun(cmd, values, h, signal);
 }
 
-async function readStream(
-  body: ReadableStream<Uint8Array>,
-  h: RunHandlers
-): Promise<void> {
+export function runCommand(cmd: Command, values: Record<string, unknown>, h: RunHandlers, signal: AbortSignal) {
+  return post("run", { id: cmd.id, values }, h, signal);
+}
+
+export function runConsole(family: string, name: string, args: string[], h: RunHandlers, signal: AbortSignal) {
+  return post("console", { family, name, args }, h, signal);
+}
+
+async function readStream(body: ReadableStream<Uint8Array>, h: RunHandlers): Promise<void> {
   const reader = body.getReader();
   const dec = new TextDecoder();
   let buf = "";
@@ -136,104 +153,9 @@ async function readStream(
         else if (msg.type === "error") h.onError(msg.message);
         else h.onRow(msg as StreamRow);
       } catch {
-        /* ignore malformed line */
+        /* skip a malformed line */
       }
     }
   }
   h.onDone();
-}
-
-// ---- demo engine: plausible, labelled synthetic responses per command ----
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function emit(h: RunHandlers, rows: StreamRow[], step = 90) {
-  for (const row of rows) {
-    if (row.type === "row") {
-      h.onRow(row);
-      await sleep(step);
-    } else {
-      h.onRow(row);
-      await sleep(40);
-    }
-  }
-}
-
-async function demoRun(
-  cmd: Command,
-  values: Record<string, unknown>,
-  h: RunHandlers,
-  signal: AbortSignal
-): Promise<void> {
-  const t = (s: unknown) => String(s ?? "").trim();
-  const id = cmd.id;
-
-  h.onRow({
-    type: "info",
-    data: `demo · ${id} ${Object.entries(values)
-      .filter(([, v]) => v !== "" && v !== null && v !== undefined)
-      .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(",") : v}`)
-      .join(" ")}`,
-  });
-  await sleep(220);
-
-  if (id === "get.membership") {
-    const target = t(values.target) || "casey.helpdesk";
-    const rows = demo.memberships.map((m) => ({ type: "row" as const, data: m }));
-    h.onRow({ type: "info", data: `groups for ${target} (synthetic)` });
-    await emit(h, rows);
-  } else if (id === "get.object") {
-    const target = t(values.target).toLowerCase();
-    const obj =
-      demo.objects[target as keyof typeof demo.objects] ??
-      demo.objects["casey.helpdesk"];
-    const row: Record<string, unknown> = {};
-    for (const [k, v] of obj) row[k] = v;
-    await emit(h, [{ type: "row", data: row }]);
-  } else if (id === "get.search") {
-    await emit(
-      h,
-      demo.searchRows.map((r) => ({ type: "row" as const, data: r }))
-    );
-  } else if (id === "get.children") {
-    await emit(
-      h,
-      demo.childrenRows.map((r) => ({ type: "row" as const, data: r }))
-    );
-  } else if (id === "get.writable") {
-    await emit(
-      h,
-      demo.writableRows.map((r) => ({ type: "row" as const, data: r }))
-    );
-  } else if (id === "get.trusts") {
-    h.onRow({ type: "info", data: "corp.example (root)" });
-    await emit(
-      h,
-      demo.trustRows.slice(1).map((r) => ({
-        type: "row",
-        data: { trust: `${r.direction}  ${r.domain}  (${r.note})` },
-      }))
-    );
-  } else if (id === "get.dnsDump") {
-    await emit(
-      h,
-      demo.dnsRows.map((r) => ({ type: "row" as const, data: r }))
-    );
-  } else if (id === "get.bloodhound") {
-    const p = t(values.path) || "CurrentPath";
-    h.onRow({ type: "info", data: `collecting synthetic graph → ${p}.zip` });
-    await sleep(900);
-    h.onRow({ type: "result", data: `Demo: graph.zip written (synthetic, 42 nodes)` });
-  } else if (id.startsWith("add.") || id.startsWith("set.") || id.startsWith("remove.")) {
-    const target = t(values.target || values.group || values.trustee || values.sAMAccountName);
-    h.onRow({ type: "warn", data: "demo mode: no directory was modified" });
-    await sleep(400);
-    h.onRow({
-      type: "result",
-      data: `${id} would apply to ${target || "(target)"} — synthetic, nothing changed`,
-    });
-  } else {
-    h.onRow({ type: "result", data: `Demo result for ${id} (synthetic)` });
-  }
-
-  if (!signal.aborted) h.onDone();
 }

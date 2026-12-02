@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Plug,
   ShieldCheck,
@@ -10,8 +10,9 @@ import {
   ChevronDown,
   X,
 } from "lucide-react";
-import type { AuthMethod, Session, BackendMode } from "../types";
-import { health } from "../lib/backend";
+import type { AuthMethod, Session } from "../types";
+import type { EngineStatus } from "../lib/engine";
+import { useDialog } from "../lib/useDialog";
 
 const AUTH_LABEL: Record<AuthMethod, string> = {
   password: "Password",
@@ -45,8 +46,7 @@ interface Props {
   session: Session;
   onChange: (s: Session) => void;
   connected: boolean;
-  mode: BackendMode;
-  onMode: (m: BackendMode) => void;
+  engine: EngineStatus;
   onConnect: () => Promise<void>;
   onDisconnect: () => void;
   busy: boolean;
@@ -59,8 +59,7 @@ export function SessionBand({
   session,
   onChange,
   connected,
-  mode,
-  onMode,
+  engine,
   onConnect,
   onDisconnect,
   busy,
@@ -80,8 +79,8 @@ export function SessionBand({
       ? "LDAPS (no signing)"
       : "LDAP (plaintext)";
 
-  const host = session.host || "no target";
-  const who = session.username || "anonymous";
+  const host = session.host || "target pending";
+  const who = session.username || "identity pending";
 
   return (
     <header className="band">
@@ -99,7 +98,7 @@ export function SessionBand({
               <span className="mono band-host">{host}</span>
             </>
           ) : (
-            <span className="band-sep">/ not connected</span>
+            <span className="band-sep">/ ready to connect</span>
           )}
         </div>
       </div>
@@ -144,8 +143,7 @@ export function SessionBand({
           }}
           busy={busy}
           err={err}
-          mode={mode}
-          onMode={onMode}
+          engine={engine}
           info={info}
         />
       )}
@@ -160,8 +158,7 @@ function SessionDrawer({
   onConnect,
   busy,
   err,
-  mode,
-  onMode,
+  engine,
   info,
 }: {
   session: Session;
@@ -170,17 +167,17 @@ function SessionDrawer({
   onConnect: () => Promise<void>;
   busy: boolean;
   err: string | null;
-  mode: BackendMode;
-  onMode: (m: BackendMode) => void;
+  engine: EngineStatus;
   info: string;
 }) {
   const hostRef = useRef<HTMLInputElement>(null);
-  const canConnect = session.host.trim().length > 0;
+  const canConnect = session.host.trim().length > 0 && engine.state === "ready";
+  const ref = useDialog(onClose);
 
   return (
-    <div className="drawer-wrap" role="dialog" aria-label="Connection settings">
-      <button className="drawer-scrim" aria-label="Close" onClick={onClose} />
-      <div className="drawer">
+    <div className="drawer-wrap" role="dialog" aria-modal="true" aria-label="Connection settings">
+      <button className="drawer-scrim" tabIndex={-1} aria-label="Close" onClick={onClose} />
+      <div className="drawer" ref={ref}>
         <div className="drawer-head">
           <div>
             <div className="eyebrow">Session</div>
@@ -193,21 +190,19 @@ function SessionDrawer({
 
         <div className="engine-row">
           <span className="eyebrow">Engine</span>
-          <div className="seg">
-            <button
-              className={mode === "live" ? "seg-on" : ""}
-              onClick={() => onMode("live")}
-            >
-              Live engine
-            </button>
-            <button
-              className={mode === "demo" ? "seg-on" : ""}
-              onClick={() => onMode("demo")}
-            >
-              Demo (synthetic)
-            </button>
-          </div>
+          <span className={`chip ${engine.state === "ready" ? "chip-ready" : ""}`} role="status">
+            {engine.state === "ready" ? (
+              <>
+                <ShieldCheck size={13} /> Ready{engine.version ? ` · ${engine.version}` : ""}
+              </>
+            ) : engine.state === "starting" ? (
+              "Starting"
+            ) : (
+              "Offline"
+            )}
+          </span>
         </div>
+        {engine.state === "error" && <p className="hint">{engine.reason}</p>}
         {info && <p className="hint">{info}</p>}
 
         <div className="form-grid">
@@ -218,7 +213,6 @@ function SessionDrawer({
               placeholder="dc01.corp.example"
               value={session.host}
               onChange={(e) => set({ host: e.target.value })}
-              autoFocus
             />
           </Field>
           <Field label="Domain" hint="NTLM domain / Kerberos realm">
@@ -237,7 +231,7 @@ function SessionDrawer({
               onChange={(e) => set({ username: e.target.value })}
             />
           </Field>
-          <Field label="DC IP" hint="Only if the host doesn't resolve">
+          <Field label="DC IP" hint="Optional IP address for a direct connection">
             <input
               className="input mono"
               placeholder="10.10.20.5"
@@ -254,6 +248,7 @@ function SessionDrawer({
               <button
                 key={m}
                 className={session.auth === m ? "seg-on" : ""}
+                aria-pressed={session.auth === m}
                 onClick={() => set({ auth: m })}
               >
                 {AUTH_LABEL[m]}
@@ -334,10 +329,10 @@ function SessionDrawer({
               value={session.secure}
               onChange={(e) => set({ secure: Number(e.target.value) as Session["secure"] })}
             >
-              <option value={0}>LDAP — plaintext</option>
-              <option value={1}>LDAPS — TLS</option>
-              <option value={2}>LDAPS — simple bind</option>
-              <option value={3}>LDAPS — no signing (debug)</option>
+              <option value={0}>LDAP (plaintext)</option>
+              <option value={1}>LDAPS (TLS)</option>
+              <option value={2}>LDAPS (simple bind)</option>
+              <option value={3}>LDAPS (debug, signing disabled)</option>
             </select>
           </Field>
           <Field label="Verbosity">
@@ -441,13 +436,4 @@ export function Field({
       {hint && <span className="field-hint">{hint}</span>}
     </label>
   );
-}
-
-// probe whether the engine is live; used at boot
-export function useEngineProbe() {
-  const [h, setH] = useState<{ live: boolean; reason?: string }>({ live: false });
-  useMemo(() => {
-    health().then((r) => setH({ live: r.ok, reason: r.reason }));
-  }, []);
-  return h;
 }

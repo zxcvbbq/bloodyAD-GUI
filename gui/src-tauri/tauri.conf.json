@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:8765; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+      "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:*; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
     }
   },
   "bundle": {
@@ -40,6 +40,6 @@
       "../../sidecar/bloodyad_sidecar.py": "engine/bloodyad_sidecar.py"
     },
     "shortDescription": "bloodyAD desktop interface for Active Directory",
-    "longDescription": "A desktop interface for bloodyAD with operation forms, confirmation for operations marked destructive, a console, and resizable output."
+    "longDescription": "A desktop app for bloodyAD. Every get, add, set, and remove operation has a form with labels, types, and descriptions. Writes take a confirmation step, and a raw console covers the rest."
   }
 }

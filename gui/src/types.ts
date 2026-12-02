@@ -56,5 +56,3 @@ export interface StreamRow {
   level?: string;
   ts?: number;
 }
-
-export type BackendMode = "live" | "demo" | "offline";

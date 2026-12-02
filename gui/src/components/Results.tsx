@@ -148,7 +148,7 @@ function isAcl(t: TableModel): boolean {
 }
 
 function fmt(v: unknown): string {
-  if (v === null || v === undefined) return "(missing)";
+  if (v === null || v === undefined) return "";
   if (Array.isArray(v)) return v.map(fmt).join(", ");
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
@@ -262,7 +262,7 @@ function truncate(s: string, n = 90) {
 
 // ---------- ACL ledger ----------
 function AclLedger({ table }: { table: TableModel }) {
-  if (!table.columns.length) return <p className="muted-note">No ACL entries returned.</p>;
+  if (!table.columns.length) return <p className="muted-note">The operation returned an empty ledger.</p>;
   const cols = table.columns.filter((c) => c !== "distinguishedName" && c !== "dn");
   const dn = table.columns.find((c) => c === "distinguishedName" || c === "dn");
   return (
@@ -298,7 +298,7 @@ function JsonView({ rows }: { rows: StreamRow[] }) {
 
 // ---------- stream ----------
 function StreamView({ logs }: { logs: StreamRow[] }) {
-  if (!logs.length) return <p className="muted-note">No log lines.</p>;
+  if (!logs.length) return <p className="muted-note">Log output appears here.</p>;
   return (
     <div className="stream mono">
       {logs.map((l, i) => (

@@ -1,4 +1,4 @@
-# Engine dependencies — mirror bloodyAD/pyproject.toml [project].dependencies.
+# Engine dependencies from bloodyAD/pyproject.toml [project].dependencies.
 # Installed from the vendored source tree so the local package resolves:
 #   pip install -r sidecar/requirements.txt
 cryptography==44.0.2

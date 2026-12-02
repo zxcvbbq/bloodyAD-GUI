@@ -1,20 +1,21 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Play, Loader2, TerminalSquare, Info } from "lucide-react";
 import type { StreamRow } from "../types";
 import { Results } from "./Results";
 import { OutputPane } from "./OutputPane";
-import { API_BASE } from "../lib/backend";
+import { runConsole } from "../lib/backend";
 
-// Power-user escape hatch: type the verb+args, see it run with structured output.
-export function Console({ connected, mode }: { connected: boolean; mode: string }) {
+// Power-user path: type the verb+args and read the same structured output.
+export function Console({ connected }: { connected: boolean }) {
   const [line, setLine] = useState("");
   const [rows, setRows] = useState<StreamRow[]>([]);
   const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
   const [err, setErr] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
 
   const run = async () => {
     const trimmed = line.trim();
-    if (!trimmed) return;
+    if (!trimmed || state === "running") return;
     const [verb, ...rest] = trimmed.split(/\s+/);
     const family = ["get", "add", "set", "remove"].includes(verb) ? verb : "get";
     const name = family === verb ? rest.shift() ?? "object" : verb;
@@ -22,44 +23,21 @@ export function Console({ connected, mode }: { connected: boolean; mode: string 
     setState("running");
     setErr(null);
     setRows([{ type: "info", data: `> ${trimmed}` }]);
-
-    try {
-      const r = await fetch(`${API_BASE}/console`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ family, name, args: rest }),
-      });
-      if (!r.ok || !r.body) throw new Error("offline");
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const l of lines) {
-          if (!l.trim()) continue;
-          try {
-            const msg = JSON.parse(l);
-            setRows((p) => [...p, msg]);
-          } catch {}
-        }
-      }
-      setState("done");
-    } catch {
-      setErr(
-        "The console needs the Python engine running. In demo mode, use the forms on the left instead."
-      );
-      const fam = { get: "Read", add: "Grant", set: "Change", remove: "Revoke" }[family];
-      setRows((p) => [
-        ...p,
-        { type: "warn", data: `demo: would dispatch ${family} ${name} ${rest.join(" ")}` },
-        { type: "result", data: `(${fam}) no directory contact in demo mode` },
-      ]);
-      setState("error");
-    }
+    abort.current = new AbortController();
+    await runConsole(
+      family,
+      name,
+      rest,
+      {
+        onRow: (row) => setRows((prev) => [...prev, row]),
+        onDone: () => setState((s) => (s === "error" ? s : "done")),
+        onError: (message) => {
+          setErr(message);
+          setState("error");
+        },
+      },
+      abort.current.signal
+    );
   };
 
   return (
@@ -82,12 +60,20 @@ export function Console({ connected, mode }: { connected: boolean; mode: string 
             autoComplete="off"
             aria-label="Command"
           />
-          <button className="btn primary" onClick={run} disabled={state === "running"} aria-label="Run command">
+          <button
+            className="btn primary"
+            onClick={run}
+            disabled={state === "running" || !connected}
+            aria-label="Run command"
+          >
             {state === "running" ? <Loader2 size={14} className="spin" /> : <Play size={14} />}
           </button>
         </div>
         <p className="console-hint">
-          <Info size={12} /> The console uses the current session settings.
+          <Info size={12} />
+          {connected
+            ? "The console uses the current session settings."
+            : "Connect a session to run a command."}
         </p>
       </div>
       <OutputPane>

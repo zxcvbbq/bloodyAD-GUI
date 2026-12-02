@@ -1,50 +1,117 @@
-//! bloodyAD Studio — desktop shell.
+//! bloodyAD desktop shell.
 //!
 //! Tauri serves the built React UI as app assets; this process starts the
-//! Python engine on 127.0.0.1:8765 and kills it when the window closes, so the
-//! operator sees one app. If the engine cannot start the UI runs in demo mode.
+//! Python engine on a random loopback port and kills it when the window closes.
+//! The engine's launch token stays in this process: the UI can ask for it over
+//! Tauri IPC only after the shell confirms the spawned child is alive.
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use tauri::Manager;
 
-struct Engine(Mutex<Option<Child>>);
+struct Engine {
+    child: Mutex<Option<Child>>,
+    port: u16,
+    token_file: PathBuf,
+    token: Mutex<Option<String>>,
+}
 
 fn main() {
     tauri::Builder::default()
-        .manage(Engine(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![engine_port, engine_token])
         .setup(|app| {
-            *app.state::<Engine>().0.lock().unwrap() = spawn_engine(app.handle());
-            // If an engine is already listening on 8765 the child exits on its
-            // own; the UI then talks to that instance. Nothing to clean up.
+            let port = pick_port();
+            let (child, token_file) = spawn_engine(app.handle(), port);
+            let token = token_file.as_deref().and_then(read_token_file);
+            app.manage(Engine {
+                child: Mutex::new(child),
+                port,
+                token_file: token_file.unwrap_or_default(),
+                token: Mutex::new(token),
+            });
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
-                if let Some(child) = window.state::<Engine>().0.lock().unwrap().take() {
+                let engine = window.state::<Engine>();
+                if let Some(child) = engine.child.lock().unwrap().take() {
                     let _ = Command::new("taskkill")
                         .args(["/PID", &child.id().to_string(), "/T", "/F"])
                         .output();
                 }
+                let _ = std::fs::remove_file(&engine.token_file);
+                *engine.token.lock().unwrap() = None;
             }
         })
         .run(tauri::generate_context!())
-        .expect("bloodyAD Studio failed to start");
+        .expect("bloodyAD failed to start");
 }
 
-/// Find the engine: bundled resource first, then beside the binary, then the
-/// dev tree. Returns None when the engine was never shipped.
+#[tauri::command]
+fn engine_port(engine: tauri::State<Engine>) -> u16 {
+    engine.port
+}
+
+#[tauri::command]
+fn engine_token(engine: tauri::State<Engine>) -> Option<String> {
+    let mut guard = engine.token.lock().unwrap();
+    let token = guard.clone()?;
+    // Serving the token only while the spawned child is alive keeps a reused
+    // port from passing for this launch.
+    let alive = engine
+        .child
+        .lock()
+        .unwrap()
+        .as_mut()
+        .map(|child| matches!(child.try_wait(), Ok(None)))
+        .unwrap_or(false);
+    if alive {
+        Some(token)
+    } else {
+        *guard = None;
+        None
+    }
+}
+
+fn read_token_file(path: &Path) -> Option<String> {
+    // The engine writes the token after binding; wait briefly for it.
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while Instant::now() < deadline {
+        if let Ok(text) = std::fs::read_to_string(path) {
+            let token = text.trim().to_string();
+            if !token.is_empty() {
+                return Some(token);
+            }
+        }
+        sleep(Duration::from_millis(150));
+    }
+    None
+}
+
+/// Ask the OS for an unused loopback port. The engine binds only 127.0.0.1.
+fn pick_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .and_then(|l| l.local_addr())
+        .map(|a| a.port())
+        .unwrap_or(8765)
+}
+
+/// Find the engine: beside the binary, then the dev tree. There is no PATH
+/// fallback; a packaged app must ship its own engine.
 fn locate_engine(app: &tauri::AppHandle) -> Option<PathBuf> {
     let mut candidates = Vec::new();
-    if let Ok(res) = app.path().resource_dir() {
-        candidates.push(res.join("engine").join("bloodyad_sidecar.py"));
-    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             candidates.push(dir.join("engine").join("bloodyad_sidecar.py"));
+            candidates.push(dir.join("engine").join("bloodyad_sidecar.exe"));
             candidates.push(dir.join("sidecar").join("bloodyad_sidecar.py"));
         }
+    }
+    if let Ok(res) = app.path().resource_dir() {
+        candidates.push(res.join("engine").join("bloodyad_sidecar.py"));
     }
     // dev tree: <repo>/gui/src-tauri -> <repo>/sidecar
     let mut cwd = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
@@ -55,33 +122,80 @@ fn locate_engine(app: &tauri::AppHandle) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.exists())
 }
 
-fn spawn_engine(app: &tauri::AppHandle) -> Option<Child> {
+fn spawn_engine(app: &tauri::AppHandle, port: u16) -> (Option<Child>, Option<PathBuf>) {
     let log = |m: &str| {
         use std::io::Write;
         if let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(std::env::temp_dir().join("bloodyad-studio-engine.log"))
+            .open(std::env::temp_dir().join("bloodyad-engine.log"))
         {
             let _ = writeln!(f, "{m}");
         }
     };
-    let Some(script) = locate_engine(app) else {
+    let Some(engine) = locate_engine(app) else {
         log("locate_engine: not found");
-        return None;
+        return (None, None);
     };
-    let py = script.parent()?.join("python.exe");
-    let python = if py.exists() { py } else { PathBuf::from("python") };
-    log(&format!("spawn {python:?} {script:?}"));
-    let r = Command::new(&python)
-        .arg(&script)
-        .args(["--port", "8765", "--parent-pid", &std::process::id().to_string()])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
-    match &r {
-        Ok(c) => log(&format!("spawned pid {}", c.id())),
-        Err(e) => log(&format!("spawn error: {e}")),
+    let Some(data_dir) = app.path().app_local_data_dir().ok() else {
+        log("no local data dir");
+        return (None, None);
+    };
+    let _ = std::fs::create_dir_all(&data_dir);
+    let token_file = data_dir.join(format!("engine-{port}.token"));
+    let _ = std::fs::remove_file(&token_file);
+
+    // A shipped engine directory carries its own interpreter. Development
+    // falls back to the project virtualenv.
+    let mut child = None;
+    let dir = engine.parent().unwrap_or(Path::new("."));
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if engine.extension().and_then(|e| e.to_str()) == Some("exe") {
+        candidates.push(engine.clone());
+    } else {
+        candidates.push(dir.join("python.exe"));
+        candidates.push(dir.join("python").join("python.exe"));
+        candidates.push(dir.join("runtime").join("python.exe"));
+        candidates.push(dir.join(".venv").join("Scripts").join("python.exe"));
     }
-    r.ok()
+
+    for python in candidates {
+        if !python.exists() {
+            continue;
+        }
+        let mut cmd = Command::new(&python);
+        if engine.extension().and_then(|e| e.to_str()) != Some("exe") {
+            cmd.arg(&engine);
+        }
+        log(&format!("spawn {python:?} --port {port}"));
+        let result = cmd
+            .args([
+                "--port",
+                &port.to_string(),
+                "--parent-pid",
+                &std::process::id().to_string(),
+                "--token-file",
+                &token_file.to_string_lossy(),
+            ])
+            .current_dir(dir)
+            .env_clear()
+            .env("SYSTEMROOT", std::env::var("SYSTEMROOT").unwrap_or_default())
+            .env("PATH", dir)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        match result {
+            Ok(c) => {
+                log(&format!("spawned pid {}", c.id()));
+                child = Some(c);
+                break;
+            }
+            Err(e) => log(&format!("spawn error: {e}")),
+        }
+    }
+    if child.is_none() {
+        log("no interpreter found beside the engine");
+        return (None, None);
+    }
+    (child, Some(token_file))
 }

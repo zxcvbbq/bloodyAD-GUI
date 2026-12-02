@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bloodyAD Studio engine.
+"""bloodyAD engine.
 
 A tiny local HTTP server that imports the real bloodyAD package and streams
 structured results as newline-delimited JSON. The Tauri window talks to it
@@ -18,11 +18,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
+import hmac
 import importlib
 import inspect
 import json
 import logging
 import os
+import secrets
 import sys
 import traceback
 import types
@@ -40,8 +43,7 @@ STATE = {
     "badldap": False,
     "mods": {},
     "conn": None,
-    "conf": None,
-    "session": None,
+    "token": None,
     "lock": asyncio.Lock(),
 }
 
@@ -146,34 +148,13 @@ def _serialize(value, depth=0):
     return str(value)
 
 
-class JsonLineFormatter(logging.Formatter):
-    def __init__(self, sink):
-        super().__init__()
-        self.sink = sink
-
-    def format(self, record):
-        level = record.levelname.lower()
-        kind = "info"
-        if level in ("warning", "warn"):
-            kind = "warn"
-        elif level in ("error", "critical"):
-            kind = "error"
-        elif level == "debug":
-            kind = "info"
-        self.sink({"type": kind, "data": self.formatMessage(record)})
-        return ""
-
-
 async def _invoke(func, conn, params, sink):
     """Call a bloodyAD command and stream whatever it returns."""
     result = func(conn, **params)
 
     async def drain_agen(agen):
-        n = 0
         async for entry in agen:
-            sink({"type": "row", "data": _serialize(entry)})
-            n += 1
-        return n
+            await sink({"type": "row", "data": _serialize(entry)})
 
     if hasattr(result, "__aiter__"):
         await drain_agen(result)
@@ -186,16 +167,16 @@ async def _invoke(func, conn, params, sink):
         return
     if isinstance(out, types.GeneratorType):
         for entry in out:
-            sink({"type": "row", "data": _serialize(entry)})
+            await sink({"type": "row", "data": _serialize(entry)})
         return
     if isinstance(out, (list, tuple)):
         for entry in out:
-            sink({"type": "row", "data": _serialize(entry)})
+            await sink({"type": "row", "data": _serialize(entry)})
         return
     if isinstance(out, dict):
-        sink({"type": "row", "data": _serialize(out)})
+        await sink({"type": "row", "data": _serialize(out)})
         return
-    sink({"type": "result", "data": _serialize(out)})
+    await sink({"type": "result", "data": _serialize(out)})
 
 
 def _resolve_command(cid):
@@ -213,7 +194,6 @@ async def _ensure_conn(session):
     if STATE["conn"] is not None:
         return STATE["conn"]
     conf = _make_config(session)
-    STATE["conf"] = conf
     STATE["conn"] = STATE["ConnectionHandler"](config=conf)
     return STATE["conn"]
 
@@ -244,22 +224,30 @@ def _handler(send, action):
         try:
             async with STATE["lock"]:
                 if action == "connect":
+                    prev = STATE["conn"]
                     STATE["conn"] = None
-                    STATE["session"] = body
-                    conf = _make_config(body)
-                    conn = STATE["ConnectionHandler"](config=conf)
-                    ldap = await conn.getLdap()
-                    STATE["conn"] = conn
-                    STATE["conf"] = conf
+                    if prev is not None:
+                        try:
+                            await prev.closeLdap()
+                        except Exception:
+                            pass
+                    username = str(body.get("username", ""))
+                    try:
+                        conf = _make_config(body)
+                        conn = STATE["ConnectionHandler"](config=conf)
+                        ldap = await conn.getLdap()
+                        STATE["conn"] = conn
+                    finally:
+                        body = None
                     out = {
                         "ok": True,
-                        "info": f"Connected to {getattr(ldap,'domainname','')} as {body.get('username','')}",
+                        "info": f"Connected to {getattr(ldap,'domainname','')} as {username}",
                     }
                     return request.app["aiohttp"].json_response(out)
 
                 if action == "run":
                     if STATE["conn"] is None:
-                        raise RuntimeError("Not connected. Open the session band and connect first.")
+                        raise RuntimeError("No active session. Connect from the session panel first.")
                     fn = _resolve_command(body["id"])
                     await response.prepare(request)
                     started = True
@@ -306,12 +294,12 @@ def _handler(send, action):
                     return response
 
                 if action == "disconnect":
-                    if STATE["conn"] is not None:
+                    conn, STATE["conn"] = STATE["conn"], None
+                    if conn is not None:
                         try:
-                            await STATE["conn"].closeLdap()
+                            await conn.closeLdap()
                         except Exception:
                             pass
-                    STATE["conn"] = None
                     return request.app["aiohttp"].json_response({"ok": True})
 
             return request.app["aiohttp"].json_response({"ok": False, "error": "unknown action"}, status=404)
@@ -319,8 +307,10 @@ def _handler(send, action):
             tb = traceback.format_exc()
             logging.getLogger("sidecar").error(tb)
             if not started:
-                await response.prepare(request)
-                started = True
+                # Nothing streamed yet: a JSON error keeps connect/run parsable.
+                return request.app["aiohttp"].json_response(
+                    {"ok": False, "error": f"{type(e).__name__}: {e}"}, status=500
+                )
             try:
                 await response.write(
                     (json.dumps({"type": "error", "message": f"{type(e).__name__}: {e}"}) + "\n").encode()
@@ -337,8 +327,8 @@ def _handler(send, action):
 
 
 def _make_cors(web):
-    """Build a CORS middleware. Only local origins are echoed back — a random
-    page in the operator's browser cannot read directory data from the engine."""
+    """CORS for local dev origins. The packaged app and the dev server send no
+    Origin header, so only the dev origins are listed."""
 
     @web.middleware
     async def middleware(request, handler):
@@ -349,7 +339,7 @@ def _make_cors(web):
             resp = await handler(request)
         if origin in ALLOWED_ORIGINS:
             resp.headers["Access-Control-Allow-Origin"] = origin
-            resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+            resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Engine-Token"
             resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
             resp.headers["Vary"] = "Origin"
         return resp
@@ -357,9 +347,19 @@ def _make_cors(web):
     return middleware
 
 
+def _make_guard(web):
+    @web.middleware
+    async def token_guard(request, handler):
+        if request.method == "POST" and not hmac.compare_digest(
+            request.headers.get("X-Engine-Token", ""), STATE["token"] or ""
+        ):
+            return web.json_response({"ok": False, "error": "invalid engine token"}, status=403)
+        return await handler(request)
+
+    return token_guard
+
+
 ALLOWED_ORIGINS = (
-    "tauri://localhost",
-    "http://tauri.localhost",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 )
@@ -377,7 +377,7 @@ def _coerce(typ, val):
     return val
 
 
-async def main(port: int, parent_pid: int = 0):
+async def main(port: int, parent_pid: int = 0, token_file: str = ""):
     from aiohttp import web
 
     if parent_pid and sys.platform == "win32":
@@ -403,9 +403,14 @@ async def main(port: int, parent_pid: int = 0):
     except Exception:
         STATE["badldap"] = False
     if STATE.get("load_error"):
-        print(f"  ! engine unavailable: {STATE['load_error']}", flush=True)
+        print(f"  engine unavailable: {STATE['load_error']}", flush=True)
 
-    app = web.Application(middlewares=[_make_cors(web)])
+    STATE["token"] = secrets.token_urlsafe(32)
+    if token_file:
+        # The shell passes a path only it knows; the UI reads the token from the shell.
+        Path(token_file).write_text(STATE["token"], encoding="utf-8")
+
+    app = web.Application(middlewares=[_make_cors(web), _make_guard(web)])
     app["aiohttp"] = web
     app.router.add_get("/api/health", lambda r: web.json_response(
         {
@@ -413,6 +418,11 @@ async def main(port: int, parent_pid: int = 0):
             "version": STATE["version"],
             "badldap": STATE["badldap"],
             "loadError": STATE.get("load_error"),
+            # Proof that this listener holds the launch token. The UI checks it
+            # before sending a session, so a stale process cannot collect one.
+            "proof": hmac.new(
+                STATE["token"].encode(), b"healthy", hashlib.sha256
+            ).hexdigest(),
         }
     ))
     for action in ("connect", "run", "console", "disconnect"):
@@ -431,9 +441,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--parent-pid", type=int, default=0)
+    ap.add_argument("--token-file", default="")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
-        asyncio.run(main(args.port, args.parent_pid))
+        asyncio.run(main(args.port, args.parent_pid, args.token_file))
     except KeyboardInterrupt:
         pass
