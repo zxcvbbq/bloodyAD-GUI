@@ -26,3 +26,6 @@ Thumbs.db
 .idea/
 *.log
 cargo-check.log
+
+# Portable release output
+dist-portable/
