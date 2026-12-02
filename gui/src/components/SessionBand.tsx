@@ -98,7 +98,7 @@ export function SessionBand({
               <span className="mono band-host">{host}</span>
             </>
           ) : (
-            <span className="band-sep">/ ready to connect</span>
+            <span className="band-sep">/ awaiting connection</span>
           )}
         </div>
       </div>

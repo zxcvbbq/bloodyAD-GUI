@@ -71,7 +71,7 @@ export function Results({
         </div>
         <p className="empty-title">Output</p>
         <p className="empty-sub">
-          Results appear here in Table, JSON, and Stream views, with an ACL view when available.
+          Run an operation to view its output.
         </p>
       </div>
     );
@@ -298,7 +298,7 @@ function JsonView({ rows }: { rows: StreamRow[] }) {
 
 // ---------- stream ----------
 function StreamView({ logs }: { logs: StreamRow[] }) {
-  if (!logs.length) return <p className="muted-note">Log output appears here.</p>;
+  if (!logs.length) return <p className="muted-note">0 log entries.</p>;
   return (
     <div className="stream mono">
       {logs.map((l, i) => (

@@ -145,7 +145,7 @@ function Overview({
           <span>
             <span className="cta-title">Connect a session</span>
             <span className="cta-sub">
-              One DC, one identity, reused by every operation.
+              Domain controller and authentication settings
             </span>
           </span>
           <ArrowRight size={18} />
@@ -204,7 +204,7 @@ function statusLine(environment: EngineStatus, connected: boolean) {
   if (environment.state === "starting") return "Starting the engine.";
   if (environment.state === "error") return environment.reason;
   if (connected) return "Session connected. Directory changes require confirmation.";
-  return "Engine ready. Connect a session to begin.";
+  return "Engine available.";
 }
 
 function FamilyView({
