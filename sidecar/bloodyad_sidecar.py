@@ -327,8 +327,7 @@ def _handler(send, action):
 
 
 def _make_cors(web):
-    """CORS for local dev origins. The packaged app and the dev server send no
-    Origin header, so only the dev origins are listed."""
+    """CORS for the app's own origins: the dev server and the packaged WebView."""
 
     @web.middleware
     async def middleware(request, handler):
@@ -362,6 +361,10 @@ def _make_guard(web):
 ALLOWED_ORIGINS = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    # Tauri 2 serves the packaged UI from this origin on Windows.
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
 )
 
 

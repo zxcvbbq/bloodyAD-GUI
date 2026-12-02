@@ -4,7 +4,7 @@ bloodyAD GUI is a Windows desktop interface for the [bloodyAD](https://github.co
 
 ## Download
 
-Each release is a portable ZIP. Extract it anywhere and run `bloodyAD.exe`; there is no installer and nothing is added to the system. The `engine` folder beside the executable holds the local Python engine and its runtime.
+Each release is a portable ZIP. Extract it anywhere and run `bloodyad.exe`; there is no installer and nothing is added to the system. The `engine` folder beside the executable holds the local Python engine and its runtime.
 
 Windows uses the Microsoft Edge WebView2 runtime, which is present on recent Windows versions.
 
