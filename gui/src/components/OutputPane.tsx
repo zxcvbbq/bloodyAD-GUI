@@ -5,15 +5,37 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 const MIN_SIZE = 24;
 const MAX_SIZE = 70;
 const STEP = 5;
+const DEFAULT_SIZE = 40;
+const STORAGE_KEY = "bloodyad.output-size";
+
+// Each view mounts its own pane, so the height lives outside the component and
+// every view opens at the size last chosen.
+let savedSize = readSavedSize();
+
+function readSavedSize() {
+  try {
+    const n = Number(localStorage.getItem(STORAGE_KEY));
+    return Number.isFinite(n) && n >= MIN_SIZE && n <= MAX_SIZE ? Math.round(n) : DEFAULT_SIZE;
+  } catch {
+    return DEFAULT_SIZE;
+  }
+}
 
 export function OutputPane({ children }: { children: ReactNode }) {
   const id = useId();
   const pane = useRef<HTMLElement>(null);
   const drag = useRef<{ y: number; size: number; height: number } | null>(null);
-  const [size, setSize] = useState(40);
+  const [size, setSize] = useState(savedSize);
 
   const resize = (next: number) => {
-    setSize(Math.round(Math.max(MIN_SIZE, Math.min(MAX_SIZE, next))));
+    const rounded = Math.round(Math.max(MIN_SIZE, Math.min(MAX_SIZE, next)));
+    savedSize = rounded;
+    setSize(rounded);
+    try {
+      localStorage.setItem(STORAGE_KEY, String(rounded));
+    } catch {
+      // The pane still resizes for this session.
+    }
   };
 
   return (

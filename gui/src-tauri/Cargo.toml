@@ -1,6 +1,6 @@
 [package]
 name = "bloodyad"
-version = "0.1.0"
+version = "0.1.2"
 description = "bloodyAD desktop app"
 authors = ["bloodyAD"]
 edition = "2021"

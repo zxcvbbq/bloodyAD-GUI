@@ -4,7 +4,7 @@ bloodyAD GUI is a Windows desktop interface for the [bloodyAD](https://github.co
 
 ## Output panel
 
-Drag the divider above the output panel or use its chevron buttons to adjust the height. With the divider focused, use Up and Down to change its height, and Home and End to select the smallest and largest sizes. Operation views and the console both include the panel.
+Drag the divider above the output panel or use its chevron buttons to adjust the height. With the divider focused, use Up and Down to change its height, and Home and End to select the smallest and largest sizes. Operation views and the console both include the panel, and it opens at the height last set in any of them.
 
 ## Source layout
 
