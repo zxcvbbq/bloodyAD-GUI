@@ -2,9 +2,11 @@
 
 bloodyAD GUI is a Windows desktop interface for the [bloodyAD](https://github.com/CravateRouge/bloodyAD) project. The interface groups operations by family and includes labeled fields, an equivalent command preview, and an output panel.
 
-## Output panel
+## Workspace
 
-Drag the divider above the output panel or use its chevron buttons to adjust the height. With the divider focused, use Up and Down to change its height, and Home and End to select the smallest and largest sizes. Operation views and the console both include the panel, and it opens at the height last set in any of them.
+Use **Connect** to start a session. The left pane holds the command picker, the active operation or console, and the latest output. The right pane shows the domain controller and this session’s run history. Select a run to highlight its named objects in Topology or List view. Disconnecting clears the session history.
+
+Drag the divider between the panes to adjust their widths, or focus it and use Left and Right. Drag the divider above the output panel, use its chevrons, or focus it and use Up and Down to adjust the output height. Home and End select the smallest and largest sizes. The app remembers both settings.
 
 ## Source layout
 

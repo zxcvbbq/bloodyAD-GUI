@@ -1,43 +1,52 @@
-import { useRef, useState } from "react";
-import { Play, Loader2, TerminalSquare, Info } from "lucide-react";
+import { useState } from "react";
+import { Play, Loader2, Info } from "lucide-react";
 import type { StreamRow } from "../types";
-import { Results } from "./Results";
-import { OutputPane } from "./OutputPane";
 import { runConsole } from "../lib/backend";
 
-// Power-user path: type the verb+args and read the same structured output.
-export function Console({ connected }: { connected: boolean }) {
+// Power-user path: type the verb+args and read the same structured output in
+// the shared transcript below.
+export function Console({
+  connected,
+  running,
+  onRun,
+}: {
+  connected: boolean;
+  running: boolean;
+  onRun: (rows: StreamRow[], state: "running" | "done" | "error", error: string | null) => void;
+}) {
   const [line, setLine] = useState("");
-  const [rows, setRows] = useState<StreamRow[]>([]);
-  const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
 
   const run = async () => {
     const trimmed = line.trim();
-    if (!trimmed || state === "running") return;
+    if (!trimmed || !connected || running) return;
     const [verb, ...rest] = trimmed.split(/\s+/);
     const family = ["get", "add", "set", "remove"].includes(verb) ? verb : "get";
     const name = family === verb ? rest.shift() ?? "object" : verb;
 
-    setState("running");
-    setErr(null);
-    setRows([{ type: "info", data: `> ${trimmed}` }]);
-    abort.current = new AbortController();
-    await runConsole(
-      family,
-      name,
-      rest,
-      {
-        onRow: (row) => setRows((prev) => [...prev, row]),
-        onDone: () => setState((s) => (s === "error" ? s : "done")),
-        onError: (message) => {
-          setErr(message);
-          setState("error");
+    const rows: StreamRow[] = [{ type: "info", data: "> Console command" }];
+    onRun([...rows], "running", null);
+    let failure: string | null = null;
+    try {
+      await runConsole(
+        family,
+        name,
+        rest,
+        {
+          onRow: (row) => {
+            rows.push(row);
+            onRun([...rows], "running", null);
+          },
+          onDone: () => undefined,
+          onError: (message) => {
+            failure = message;
+          },
         },
-      },
-      abort.current.signal
-    );
+        new AbortController().signal
+      );
+    } catch (error) {
+      failure = (error as Error).message;
+    }
+    onRun(rows, failure === null ? "done" : "error", failure);
   };
 
   return (
@@ -63,10 +72,10 @@ export function Console({ connected }: { connected: boolean }) {
           <button
             className="btn primary"
             onClick={run}
-            disabled={state === "running" || !connected}
+            disabled={running || !connected || !line.trim()}
             aria-label="Run command"
           >
-            {state === "running" ? <Loader2 size={14} className="spin" /> : <Play size={14} />}
+            {running ? <Loader2 size={14} className="spin" /> : <Play size={14} />}
           </button>
         </div>
         <p className="console-hint">
@@ -76,15 +85,6 @@ export function Console({ connected }: { connected: boolean }) {
             : "Connect a session to run a command."}
         </p>
       </div>
-      <OutputPane>
-        {err && (
-          <div className="error-banner" role="alert">
-            <TerminalSquare size={15} />
-            <span>{err}</span>
-          </div>
-        )}
-        <Results rows={rows} state={state} title="console" />
-      </OutputPane>
     </div>
   );
 }

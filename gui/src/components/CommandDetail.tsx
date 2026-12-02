@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Play,
   Loader2,
@@ -10,24 +10,20 @@ import {
 } from "lucide-react";
 import type { Command, StreamRow } from "../types";
 import { CommandForm, initialValues, buildPayload, useValidation, type Values } from "./CommandForm";
-import { Results } from "./Results";
-import { OutputPane } from "./OutputPane";
 import { runCommand } from "../lib/backend";
 import { useDialog } from "../lib/useDialog";
 
 interface Props {
   cmd: Command;
   connected: boolean;
+  running: boolean;
   onBack: () => void;
+  onRun: (rows: StreamRow[], state: "idle" | "running" | "done" | "error", error: string | null, values?: Values) => void;
 }
 
-export function CommandDetail({ cmd, connected, onBack }: Props) {
+export function CommandDetail({ cmd, connected, running, onBack, onRun }: Props) {
   const [values, setValues] = useState<Values>(() => initialValues(cmd));
-  const [rows, setRows] = useState<StreamRow[]>([]);
-  const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
   const [confirm, setConfirm] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
   const errs = useValidation(cmd, values);
 
   const payload = useMemo(() => buildPayload(cmd, values), [cmd, values]);
@@ -51,28 +47,30 @@ export function CommandDetail({ cmd, connected, onBack }: Props) {
   }, [cmd, values]);
 
   const run = async () => {
-    setError(null);
-    setRows([]);
-    setState("running");
-    abort.current = new AbortController();
+    if (!connected || running) return;
+    const rows: StreamRow[] = [];
+    onRun([], "running", null);
+    let failure: string | null = null;
     try {
       await runCommand(
         cmd,
         payload,
         {
-          onRow: (r) => setRows((prev) => [...prev, r]),
-          onDone: () => setState((s) => (s === "error" ? s : "done")),
-          onError: (m) => {
-            setError(m);
-            setState("error");
+          onRow: (row) => {
+            rows.push(row);
+            onRun([...rows], "running", null);
+          },
+          onDone: () => undefined,
+          onError: (message) => {
+            failure = message;
           },
         },
-        abort.current.signal
+        new AbortController().signal
       );
-    } catch (e) {
-      setError((e as Error).message);
-      setState("error");
+    } catch (error) {
+      failure = (error as Error).message;
     }
+    onRun(rows, failure === null ? "done" : "error", failure, payload);
   };
 
   const requestRun = () => {
@@ -81,11 +79,8 @@ export function CommandDetail({ cmd, connected, onBack }: Props) {
   };
 
   const reset = () => {
-    abort.current?.abort();
     setValues(initialValues(cmd));
-    setRows([]);
-    setState("idle");
-    setError(null);
+    onRun([], "idle", null);
   };
 
   return (
@@ -114,7 +109,7 @@ export function CommandDetail({ cmd, connected, onBack }: Props) {
                 <span className="eyebrow">Fields</span>
                 <span className="eyebrow">{cmd.params.length} parameters</span>
               </div>
-              <CommandForm cmd={cmd} values={values} onChange={setValues} disabled={state === "running"} />
+              <CommandForm cmd={cmd} values={values} onChange={setValues} disabled={running} />
             </section>
 
             <section className="cli-preview">
@@ -138,16 +133,16 @@ export function CommandDetail({ cmd, connected, onBack }: Props) {
                 : "Runs against the connected directory."}
             </p>
             <div className="run-actions">
-              <button className="btn ghost" onClick={reset} disabled={state === "running"}>
+              <button className="btn ghost" onClick={reset} disabled={running}>
                 <RotateCcw size={14} /> Reset
               </button>
               <button
                 className="btn primary"
                 onClick={requestRun}
-                disabled={state === "running" || errs.length > 0 || !connected}
-                aria-busy={state === "running"}
+                disabled={running || errs.length > 0 || !connected}
+                aria-busy={running}
               >
-                {state === "running" ? (
+                {running ? (
                   <>
                     <Loader2 size={14} className="spin" /> Running
                   </>
@@ -161,16 +156,6 @@ export function CommandDetail({ cmd, connected, onBack }: Props) {
           </aside>
         </div>
       </div>
-
-      <OutputPane>
-        {error && (
-          <div className="error-banner" role="alert">
-            <AlertTriangle size={15} />
-            <span>{error}</span>
-          </div>
-        )}
-        <Results rows={rows} state={state} title={cmd.id} />
-      </OutputPane>
 
       {confirm && (
         <ProofSheet

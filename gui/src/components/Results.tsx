@@ -34,7 +34,7 @@ export function Results({
   state: "idle" | "running" | "done" | "error";
   title: string;
 }) {
-  const [selectedView, setView] = useState<View>("table");
+  const [selectedView, setView] = useState<View>(title === "Console" ? "raw" : "table");
   const [copied, setCopied] = useState(false);
 
   const dataRows = rows.filter((r) => r.type === "row");
@@ -97,7 +97,7 @@ export function Results({
           </button>
         </div>
         <div className="results-count mono">
-          {dataRows.length} {dataRows.length === 1 ? "entry" : "entries"}
+          {title} · {dataRows.length} {dataRows.length === 1 ? "entry" : "entries"}
           {state === "running" && <span className="live"> · streaming…</span>}
         </div>
         <div className="row-gap">
