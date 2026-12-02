@@ -23,17 +23,18 @@ Drag the divider above the output panel or use its chevron buttons to adjust the
 
 Run `npm ci` and `npm run build` from `gui/` for the interface. The desktop executable builds with `npx tauri build` and is written to `gui/src-tauri/target/release/bloodyad.exe`.
 
-A portable folder needs three things beside each other:
+A portable folder needs these beside each other:
 
 ```
 bloodyAD/
   bloodyad.exe                 built above
+  bloodyAD/                    upstream source: bloodyAD/bloodyAD from the submodule
   engine/
     bloodyad_sidecar.py        copy of sidecar/bloodyad_sidecar.py
     python/                    a Python 3.10+ runtime (the embeddable build works)
       python.exe
-      Lib/site-packages/       pip install -r sidecar/requirements.txt -t ...
+      Lib/site-packages/       packages from sidecar/requirements.txt
   README.txt
 ```
 
-The shell looks for `engine/python/python.exe` beside the executable, runs the sidecar with it, and passes its own port and launch token. It does not read `PATH`. The runtime needs `aiohttp` and the packages in `sidecar/requirements.txt`; `badldap` pulls in the `bloodyAD` package itself.
+The shell looks for `engine/python/python.exe` beside the executable, runs the sidecar with it, and passes its own port and launch token. It does not read `PATH`. The runtime needs `aiohttp` and the packages in `sidecar/requirements.txt`. `badldap` does not include `bloodyAD` itself: the sidecar adds a `bloodyAD` folder beside `engine/` to `sys.path`, so that folder holds the upstream source with its own `bloodyAD` package inside.

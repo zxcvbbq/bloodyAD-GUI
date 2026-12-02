@@ -19,6 +19,9 @@ venv/
 /BLOODYAD-GUIDE.md
 /bloodymd guide.md
 
+# Local build and check scripts
+/tools/
+
 # OS / editor
 .DS_Store
 Thumbs.db
