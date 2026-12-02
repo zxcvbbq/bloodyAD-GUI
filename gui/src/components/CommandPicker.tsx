@@ -74,10 +74,6 @@ export function CommandPicker({
     <div
       className="picker"
       ref={root}
-      onPointerEnter={(event) => event.pointerType === "mouse" && !open && openPanel()}
-      onPointerLeave={(event) => {
-        if (event.pointerType === "mouse" && !root.current?.contains(document.activeElement)) setOpen(false);
-      }}
       onBlur={(event) => {
         if (!root.current?.contains(event.relatedTarget)) setOpen(false);
       }}

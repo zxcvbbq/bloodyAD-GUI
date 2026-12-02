@@ -667,6 +667,7 @@ select.input { cursor: pointer; }
 }
 .picker-trigger:hover, .picker-trigger[aria-expanded="true"] { border-color: var(--bone-ghost); background: var(--ink-raised); }
 .picker-trigger svg { color: var(--bone-faint); flex: none; }
+.picker-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .picker-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker-panel {
   position: absolute;
