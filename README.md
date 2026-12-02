@@ -5,6 +5,12 @@ A desktop console for [bloodyAD](https://github.com/CravateRouge/bloodyAD). Ever
 rows, literal selects, boolean switches — so you never type a full command line. A proof sheet gates
 every destructive write, and a raw console stays available for anything not yet formed.
 
+## Install
+
+Windows x64 installers are attached to the [latest release](https://github.com/zxcvbbq/bloodyAD-GUI/releases/latest)
+(`bloodyAD-Studio-…-x64-setup.exe` or `.msi`). The app starts its own Python engine and stops it when
+the window closes. Live mode needs Python 3.10+ on `PATH`; demo mode needs nothing.
+
 ## Run it
 
 Prerequisites: Node 18+, Python 3.10+, Rust (`rustup`), and the Visual Studio C++ build tools (MSVC
