@@ -33,3 +33,6 @@ cargo-check.log
 # Portable release output
 dist-portable/
 *.zip
+
+# Portable build staging
+build/
